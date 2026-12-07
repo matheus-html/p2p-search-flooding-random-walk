@@ -6,166 +6,353 @@
 <title>Busca em redes P2P não estruturadas</title>
 <style>
 :root {
-  --superficie: #ffffff;
-  --fundo: #f4f5f7;
-  --texto: #191919;
-  --texto-2: #666666;
-  --grade: #e4e4e4;
-  --consulta: #257de0;
-  --hit: #00b894;
-  --origem: #f47230;
-  --envolvido: #f2a600;
-  --no: #8a94a3;
-  --aresta: #d5d9df;
-  --usada: #9cc3f0;
+  --fundo: #0a1020;
+  --painel: #111a2f;
+  --painel-2: #17223b;
+  --borda: #25324f;
+  --texto: #e9eef9;
+  --texto-2: #9aa9c7;
+  --acento: #56b4e9;
+  --acento-2: #2f8fc9;
+  --ok: #2ecc9a;
+  --erro: #ff7a7a;
+  --origem: #f39c3d;
+  --envolvido: #f2c94c;
+  --consulta: #56b4e9;
+  --hit: #2ecc9a;
+  --no: #5f6f93;
+  --aresta: rgba(140, 165, 215, .20);
+  --raio: 12px;
 }
 * { box-sizing: border-box; }
+html, body { height: 100%; }
 body {
-  margin: 0; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
-  color: var(--texto); background: var(--fundo); height: 100vh; display: flex;
+  margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--texto); background: var(--fundo); display: flex; flex-direction: column;
 }
-#palco { flex: 1; position: relative; min-width: 0; }
-canvas { width: 100%; height: 100%; display: block; background: var(--superficie); cursor: grab; }
+header.topo {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 12px 20px; border-bottom: 1px solid var(--borda); background: var(--painel);
+}
+.marca { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.marca svg { flex: none; }
+.marca h1 { margin: 0; font-size: 16px; font-weight: 650; letter-spacing: .01em; }
+.marca p { margin: 0; font-size: 12px; color: var(--texto-2); }
+#chips { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+  background: var(--painel-2); border: 1px solid var(--borda); font-size: 12px; color: var(--texto-2);
+  white-space: nowrap;
+}
+.chip b { color: var(--texto); font-weight: 600; }
+.chip.ok { color: var(--ok); border-color: rgba(46, 204, 154, .35); }
+main { flex: 1; display: flex; min-height: 0; }
+#palco {
+  flex: 1; position: relative; min-width: 0;
+  background: radial-gradient(ellipse at 50% 40%, #16264a 0%, #0c1426 60%, #080d1a 100%);
+}
+canvas { width: 100%; height: 100%; display: block; cursor: grab; }
 canvas.arrastando { cursor: grabbing; }
 #dica {
-  position: absolute; pointer-events: none; background: #191919; color: #fff;
-  padding: 6px 9px; border-radius: 6px; font-size: 12px; display: none; max-width: 280px;
+  position: absolute; pointer-events: none; background: rgba(8, 13, 26, .95); color: var(--texto);
+  border: 1px solid var(--borda); padding: 8px 10px; border-radius: 8px; font-size: 12px;
+  display: none; max-width: 280px; box-shadow: 0 8px 24px rgba(0, 0, 0, .4);
 }
-#legenda { font-size: 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; }
-#legenda span.p { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+#zoom { position: absolute; top: 14px; right: 14px; display: flex; flex-direction: column; gap: 6px; }
+#zoom button {
+  width: 34px; height: 34px; padding: 0; font-size: 16px; border-radius: 9px;
+  background: rgba(17, 26, 47, .9); border: 1px solid var(--borda); color: var(--texto);
+}
+#legenda {
+  position: absolute; left: 14px; bottom: 14px; display: grid; grid-template-columns: auto auto;
+  gap: 5px 18px; padding: 10px 12px; border-radius: 10px; font-size: 12px;
+  background: rgba(17, 26, 47, .88); border: 1px solid var(--borda); color: var(--texto-2);
+}
+#legenda i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 7px; vertical-align: -1px; }
+#banner {
+  position: absolute; left: 50%; top: 14px; transform: translateX(-50%); padding: 7px 14px;
+  border-radius: 999px; font-size: 13px; background: rgba(17, 26, 47, .92); border: 1px solid var(--borda);
+  display: none; white-space: nowrap;
+}
+#banner.ok { color: var(--ok); border-color: rgba(46, 204, 154, .45); }
+#banner.falha { color: var(--erro); border-color: rgba(255, 122, 122, .45); }
 aside {
-  width: 360px; background: var(--superficie); border-left: 1px solid var(--grade);
-  padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px;
+  width: 400px; max-width: 100%; background: var(--painel); border-left: 1px solid var(--borda);
+  padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px;
 }
-h1 { font-size: 16px; margin: 0; }
-h2 { font-size: 12px; margin: 0 0 6px; color: var(--texto-2); text-transform: uppercase; letter-spacing: .04em; }
-label { display: block; font-size: 12px; color: var(--texto-2); margin-bottom: 2px; }
-input, select {
-  width: 100%; padding: 6px 8px; border: 1px solid #c9ced6; border-radius: 6px;
-  font: inherit; color: var(--texto); background: #fff;
+.cartao { background: var(--painel-2); border: 1px solid var(--borda); border-radius: var(--raio); padding: 14px; }
+.cartao h2 {
+  margin: 0 0 10px; font-size: 13px; font-weight: 650; display: flex; align-items: center; gap: 8px;
 }
-.linha { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cartao h2 .n {
+  display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
+  background: var(--acento); color: #06121f; font-size: 11px; font-weight: 800;
+}
+.cartao h3 { margin: 12px 0 6px; font-size: 11px; color: var(--texto-2); text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+label { display: block; font-size: 12px; color: var(--texto-2); margin-bottom: 3px; }
+input, select, textarea {
+  width: 100%; padding: 7px 9px; border: 1px solid var(--borda); border-radius: 8px; font: inherit;
+  color: var(--texto); background: #0d1528; outline: none;
+}
+input:focus, select:focus, textarea:focus { border-color: var(--acento); box-shadow: 0 0 0 2px rgba(86, 180, 233, .2); }
+textarea { font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; min-height: 150px; resize: vertical; white-space: pre; }
+select option { background: #0d1528; }
+.grade2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .campos { display: grid; gap: 8px; }
 button {
-  font: inherit; padding: 7px 10px; border-radius: 6px; border: 1px solid #c9ced6;
-  background: #fff; color: var(--texto); cursor: pointer;
+  font: inherit; padding: 7px 11px; border-radius: 8px; border: 1px solid var(--borda);
+  background: #0d1528; color: var(--texto); cursor: pointer; transition: background .12s, border-color .12s;
 }
-button:hover { background: #f0f2f5; }
-button.principal { background: var(--consulta); border-color: var(--consulta); color: #fff; font-weight: 600; }
-button.principal:hover { background: #1c69c2; }
+button:hover:not(:disabled) { background: #16213b; border-color: #34466b; }
+button:disabled { opacity: .55; cursor: wait; }
+button.principal { background: var(--acento); border-color: var(--acento); color: #06121f; font-weight: 700; }
+button.principal:hover:not(:disabled) { background: #7cc6f0; border-color: #7cc6f0; }
 .botoes { display: flex; gap: 6px; flex-wrap: wrap; }
 .botoes button { flex: 1; }
-#erro { color: #b3261e; font-size: 12px; min-height: 16px; }
-.metricas { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.metrica { background: var(--fundo); border-radius: 8px; padding: 8px 10px; }
-.metrica b { display: block; font-size: 20px; }
+.abas { display: flex; gap: 4px; background: #0d1528; padding: 3px; border-radius: 9px; margin-bottom: 12px; }
+.abas button { flex: 1; border: 0; background: transparent; color: var(--texto-2); padding: 6px 8px; }
+.abas button.ativa { background: var(--painel-2); color: var(--texto); box-shadow: 0 1px 0 rgba(255, 255, 255, .06) inset; }
+.painel-aba { display: none; }
+.painel-aba.ativa { display: block; }
+.exemplos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.exemplo {
+  text-align: left; padding: 9px 10px; border-radius: 10px; display: flex; flex-direction: column; gap: 2px;
+}
+.exemplo b { font-size: 13px; }
+.exemplo span { font-size: 11px; color: var(--texto-2); }
+.exemplo.atual { border-color: var(--acento); background: rgba(86, 180, 233, .1); }
+.msg { font-size: 12px; min-height: 16px; margin-top: 8px; }
+.msg.erro { color: var(--erro); }
+.msg.ok { color: var(--ok); }
+ul.verificacoes { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 6px; font-size: 12px; }
+ul.verificacoes li { display: grid; grid-template-columns: 18px 1fr; gap: 6px; }
+ul.verificacoes .s { font-weight: 800; }
+ul.verificacoes .ok .s { color: var(--ok); }
+ul.verificacoes .falha .s { color: var(--erro); }
+ul.verificacoes small { display: block; color: var(--texto-2); margin-top: 2px; }
+.sugestoes { display: grid; gap: 6px; }
+.sugestao { text-align: left; padding: 7px 10px; font-size: 12px; display: flex; justify-content: space-between; gap: 8px; }
+.sugestao span { color: var(--texto-2); }
+.metricas { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+.metrica { background: #0d1528; border: 1px solid var(--borda); border-radius: 10px; padding: 10px 12px; }
+.metrica.destaque { border-color: rgba(86, 180, 233, .5); }
+.metrica b { display: block; font-size: 26px; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .metrica span { font-size: 11px; color: var(--texto-2); }
-#resumo { font-size: 13px; }
-#resumo .ok { color: #007a63; font-weight: 600; }
-#resumo .falha { color: #b3261e; font-weight: 600; }
-input[type=range] { padding: 0; }
-#rodadas { max-height: 180px; overflow-y: auto; border: 1px solid var(--grade); border-radius: 6px; }
-#rodadas div { padding: 4px 8px; cursor: pointer; font-size: 12px; border-bottom: 1px solid var(--grade); }
+.metrica small { font-size: 11px; color: var(--texto-2); }
+#resumo { font-size: 13px; margin-bottom: 10px; }
+#resumo .ok { color: var(--ok); font-weight: 650; }
+#resumo .falha { color: var(--erro); font-weight: 650; }
+input[type=range] { padding: 0; height: 22px; accent-color: var(--acento); background: transparent; border: 0; box-shadow: none; }
+#rodadas { max-height: 150px; overflow-y: auto; border: 1px solid var(--borda); border-radius: 8px; background: #0d1528; }
+#rodadas div { padding: 5px 9px; cursor: pointer; font-size: 12px; border-bottom: 1px solid var(--borda); color: var(--texto-2); }
 #rodadas div:last-child { border-bottom: 0; }
-#rodadas div:hover { background: #f0f2f5; }
-#rodadas div.atual { background: #e6f0fc; font-weight: 600; }
-#caches { font-size: 12px; color: var(--texto-2); max-height: 90px; overflow-y: auto; }
-.oculto { display: none; }
+#rodadas div:hover { background: #16213b; }
+#rodadas div.atual { background: rgba(86, 180, 233, .14); color: var(--texto); font-weight: 600; }
+table.historico { width: 100%; border-collapse: collapse; font-size: 12px; }
+table.historico th { text-align: left; font-weight: 600; color: var(--texto-2); padding: 4px 4px; border-bottom: 1px solid var(--borda); }
+table.historico td { padding: 6px 4px; border-bottom: 1px solid var(--borda); vertical-align: top; }
+table.historico tr.linha { cursor: pointer; }
+table.historico tr.linha:hover td { background: #16213b; }
+table.historico tr.atual td { background: rgba(86, 180, 233, .12); }
+.num { font-variant-numeric: tabular-nums; text-align: right; }
+#caches { font-size: 12px; color: var(--texto-2); max-height: 100px; overflow-y: auto; }
+.dica-pequena { font-size: 12px; color: var(--texto-2); margin-top: 8px; }
+.oculto { display: none !important; }
+a.link { color: var(--acento); text-decoration: none; font-size: 12px; }
+a.link:hover { text-decoration: underline; }
+@media (max-width: 900px) {
+  body { height: auto; }
+  main { flex-direction: column; }
+  #palco { height: 70vh; flex: none; }
+  aside { width: 100%; border-left: 0; border-top: 1px solid var(--borda); }
+}
 </style>
 </head>
 <body>
-<div id="palco">
-  <canvas id="tela"></canvas>
-  <div id="dica"></div>
-</div>
-<aside>
-  <h1>Busca em redes P2P não estruturadas</h1>
-  <section>
-    <h2>Busca</h2>
-    <div class="campos">
-      <div class="linha">
-        <div><label for="origem">node_id</label><input id="origem" list="lista-nos" autocomplete="off"></div>
-        <div><label for="recurso">resource_id</label><input id="recurso" list="lista-recursos" autocomplete="off"></div>
-      </div>
-      <div class="linha">
-        <div><label for="ttl">ttl</label><input id="ttl" type="number" min="1" value="4"></div>
-        <div><label for="algo">algo</label><select id="algo"></select></div>
-      </div>
-      <div class="botoes">
-        <button class="principal" id="buscar">Buscar e animar</button>
-        <button id="limpar" title="esvazia os caches de todos os nós">Limpar caches</button>
-      </div>
-      <div id="erro"></div>
+<header class="topo">
+  <div class="marca">
+    <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
+      <g stroke="#56b4e9" stroke-width="1.6" opacity=".8"><line x1="17" y1="7" x2="6" y2="25"/><line x1="17" y1="7" x2="28" y2="25"/><line x1="6" y1="25" x2="28" y2="25"/><line x1="17" y1="7" x2="17" y2="20"/></g>
+      <circle cx="17" cy="7" r="4.2" fill="#f39c3d"/><circle cx="6" cy="25" r="4" fill="#56b4e9"/><circle cx="28" cy="25" r="4" fill="#2ecc9a"/><circle cx="17" cy="20" r="3.4" fill="#f2c94c"/>
+    </svg>
+    <div>
+      <h1>Busca em redes P2P não estruturadas</h1>
+      <p>flooding · random walk · versões informed (com cache)</p>
     </div>
-    <datalist id="lista-nos"></datalist>
-    <datalist id="lista-recursos"></datalist>
-  </section>
-  <section id="painel-animacao" class="oculto">
-    <h2>Animação</h2>
-    <div class="botoes">
-      <button id="anterior" title="rodada anterior">◀</button>
-      <button id="tocar">Pausar</button>
-      <button id="proximo" title="próxima rodada">▶</button>
-      <button id="reiniciar">Reiniciar</button>
-    </div>
-    <label for="posicao" style="margin-top:8px">rodada <span id="rotulo-rodada"></span></label>
-    <input id="posicao" type="range" min="0" max="1" step="0.01" value="0">
-    <label for="velocidade" style="margin-top:8px">velocidade</label>
-    <input id="velocidade" type="range" min="0.25" max="6" step="0.25" value="1">
-  </section>
-  <section id="painel-resultado" class="oculto">
-    <h2>Resultado</h2>
-    <div id="resumo"></div>
-    <div class="metricas" style="margin-top:8px">
-      <div class="metrica"><b id="m-total">0</b><span>mensagens trocadas</span></div>
-      <div class="metrica"><b id="m-nos">0</b><span>nós envolvidos</span></div>
-      <div class="metrica"><b id="m-consultas">0</b><span>consultas</span></div>
-      <div class="metrica"><b id="m-hits">0</b><span>hits</span></div>
-    </div>
-    <h2 style="margin-top:12px">Rodadas</h2>
-    <div id="rodadas"></div>
-  </section>
-  <section>
-    <h2>Caches dos nós</h2>
-    <div id="caches">(vazios)</div>
-  </section>
-  <section>
-    <h2>Legenda</h2>
-  <div id="legenda">
-    <div><span class="p" style="background:var(--origem)"></span>origem da busca</div>
-    <div><span class="p" style="background:var(--consulta)"></span>mensagem de consulta</div>
-    <div><span class="p" style="background:var(--envolvido)"></span>nó envolvido</div>
-    <div><span class="p" style="background:var(--hit)"></span>hit (resposta) / dono</div>
-    <div><span class="p" style="background:var(--no)"></span>nó não envolvido</div>
-    <div><span class="p" style="background:#fff;border:2px solid #191919;width:6px;height:6px"></span>nó com cache</div>
   </div>
+  <div id="chips"></div>
+</header>
+<main>
+  <section id="palco">
+    <canvas id="tela"></canvas>
+    <div id="banner"></div>
+    <div id="zoom">
+      <button id="mais" title="aproximar">+</button>
+      <button id="menos" title="afastar">−</button>
+      <button id="ajustar" title="ajustar à tela">⤢</button>
+    </div>
+    <div id="legenda">
+      <div><i style="background:var(--origem)"></i>origem da busca</div>
+      <div><i style="background:var(--consulta)"></i>mensagem de consulta</div>
+      <div><i style="background:var(--envolvido)"></i>nó envolvido</div>
+      <div><i style="background:var(--hit)"></i>hit (resposta) / dono</div>
+      <div><i style="background:var(--no)"></i>nó não envolvido</div>
+      <div><i style="background:#fff;border:2px solid #0a1020;width:6px;height:6px"></i>nó com cache</div>
+    </div>
+    <div id="dica"></div>
   </section>
-  <section>
-    <h2>Rede</h2>
-    <div id="info-rede" style="font-size:13px;color:var(--texto-2)"></div>
-    <div style="font-size:12px;color:var(--texto-2);margin-top:4px">Arraste para mover, roda do mouse para ampliar, clique em um nó para defini-lo como origem.</div>
-  </section>
-</aside>
+  <aside>
+    <section class="cartao">
+      <h2><span class="n">1</span>Rede P2P</h2>
+      <div class="abas" role="tablist">
+        <button class="ativa" data-aba="exemplos">Exemplos</button>
+        <button data-aba="gerar">Gerar rede</button>
+        <button data-aba="arquivo">Arquivo</button>
+      </div>
+      <div class="painel-aba ativa" id="aba-exemplos">
+        <div class="exemplos" id="lista-exemplos"></div>
+      </div>
+      <div class="painel-aba" id="aba-gerar">
+        <div class="campos">
+          <div>
+            <label for="g-topologia">topologia</label>
+            <select id="g-topologia"></select>
+          </div>
+          <div class="grade2">
+            <div><label for="g-nos">num_nodes</label><input id="g-nos" type="number" min="2" value="40"></div>
+            <div><label for="g-replicas">réplicas por recurso</label><input id="g-replicas" type="number" min="1" value="2"></div>
+          </div>
+          <div>
+            <label for="g-semente">semente (opcional, repete a mesma rede)</label>
+            <input id="g-semente" type="number" min="0" placeholder="aleatória">
+          </div>
+          <button class="principal" id="gerar">Gerar rede P2P não estruturada</button>
+        </div>
+      </div>
+      <div class="painel-aba" id="aba-arquivo">
+        <div class="campos">
+          <div>
+            <label for="arquivo-entrada">arquivo de configuração (YAML ou JSON)</label>
+            <input id="arquivo-entrada" type="file" accept=".yaml,.yml,.json">
+          </div>
+          <div>
+            <label for="texto-config">ou edite o texto no formato do enunciado</label>
+            <textarea id="texto-config" spellcheck="false"></textarea>
+          </div>
+          <div class="botoes">
+            <button class="principal" id="carregar">Validar e carregar</button>
+            <a class="link" id="baixar" href="/api/arquivo" download="rede.yaml" style="align-self:center">baixar a rede atual</a>
+          </div>
+        </div>
+      </div>
+      <div class="msg" id="msg-rede"></div>
+      <h3>Verificações do arquivo</h3>
+      <ul class="verificacoes" id="verificacoes"></ul>
+    </section>
+
+    <section class="cartao">
+      <h2><span class="n">2</span>Busca</h2>
+      <div class="campos">
+        <div class="grade2">
+          <div><label for="origem">node_id</label><input id="origem" list="lista-nos" autocomplete="off"></div>
+          <div><label for="recurso">resource_id</label><input id="recurso" list="lista-recursos" autocomplete="off"></div>
+        </div>
+        <div class="grade2">
+          <div><label for="ttl">ttl</label><input id="ttl" type="number" min="1" value="4"></div>
+          <div><label for="algo">algo</label><select id="algo"></select></div>
+        </div>
+        <div class="botoes">
+          <button class="principal" id="buscar">Buscar e animar</button>
+          <button id="limpar" title="esvazia os caches de todos os nós">Limpar caches</button>
+        </div>
+        <div class="msg erro" id="erro"></div>
+      </div>
+      <datalist id="lista-nos"></datalist>
+      <datalist id="lista-recursos"></datalist>
+      <h3>Buscas de exemplo (mesmo nó e recurso nos 4 algoritmos)</h3>
+      <div class="sugestoes" id="sugestoes"></div>
+      <button id="comparar" style="width:100%;margin-top:8px">Rodar os 4 algoritmos e comparar</button>
+      <div class="dica-pequena">Clique em um nó da rede para usá-lo como node_id.</div>
+    </section>
+
+    <section class="cartao oculto" id="painel-resultado">
+      <h2><span class="n">3</span>Resultado</h2>
+      <div id="resumo"></div>
+      <div class="metricas">
+        <div class="metrica destaque"><b id="m-total">0</b><span>total de mensagens trocadas</span></div>
+        <div class="metrica destaque"><b id="m-nos">0</b><span>total de nós envolvidos</span></div>
+        <div class="metrica"><b id="m-consultas">0</b><span>consultas</span></div>
+        <div class="metrica"><b id="m-hits">0</b><span>hits</span></div>
+      </div>
+      <h3>Animação</h3>
+      <div class="botoes">
+        <button id="anterior" title="rodada anterior">◀</button>
+        <button id="tocar">Pausar</button>
+        <button id="proximo" title="próxima rodada">▶</button>
+        <button id="reiniciar">Reiniciar</button>
+      </div>
+      <label for="posicao" style="margin-top:8px">rodada <span id="rotulo-rodada"></span></label>
+      <input id="posicao" type="range" min="0" max="1" step="0.01" value="0">
+      <label for="velocidade">velocidade</label>
+      <input id="velocidade" type="range" min="0.25" max="6" step="0.25" value="1">
+      <h3>Rodadas</h3>
+      <div id="rodadas"></div>
+    </section>
+
+    <section class="cartao oculto" id="painel-historico">
+      <h2>Histórico de buscas</h2>
+      <table class="historico">
+        <thead><tr><th>algo</th><th>busca</th><th class="num">msgs</th><th class="num">nós</th></tr></thead>
+        <tbody id="historico"></tbody>
+      </table>
+      <div class="dica-pequena">Clique em uma linha para animar aquela busca de novo.</div>
+    </section>
+
+    <section class="cartao">
+      <h2>Caches dos nós</h2>
+      <div id="caches">(vazios)</div>
+    </section>
+  </aside>
+</main>
 <script>
 const COR = {
-  consulta: "#257de0", hit: "#00b894", origem: "#f47230", envolvido: "#f2a600",
-  no: "#8a94a3", aresta: "#d5d9df", usada: "#9cc3f0", texto: "#191919"
+  consulta: "#56b4e9", hit: "#2ecc9a", origem: "#f39c3d", envolvido: "#f2c94c",
+  no: "#5f6f93", aresta: "rgba(140,165,215,0.20)", usada: "rgba(86,180,233,0.55)",
+  texto: "#e9eef9", borda: "#0a1020"
 };
-const tela = document.getElementById("tela");
-const contexto = tela.getContext("2d");
-const dica = document.getElementById("dica");
 const $ = (id) => document.getElementById(id);
+const tela = $("tela");
+const contexto = tela.getContext("2d");
+const dica = $("dica");
 
-let rede = null;
-let indice = {};
-let caches = {};
-let busca = null;
-let tempo = 0;
-let tocando = false;
-let ultimoQuadro = 0;
+let rede = null, indice = {}, caches = {}, busca = null, historico = [], atualDoHistorico = -1;
+let tempo = 0, tocando = false, ultimoQuadro = 0, hover = null;
 let vista = { x: 0, y: 0, escala: 1 };
-let largura = 0, altura = 0;
+let largura = 0, altura = 0, exemplosDisponiveis = [];
 
+function esc(texto) {
+  return String(texto).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function milhar(n) { return Number(n).toLocaleString("pt-BR"); }
+function chave(a, b) { return a < b ? a + "|" + b : b + "|" + a; }
+
+/* ---------- comunicação com o servidor ---------- */
+async function pegar(caminho) {
+  const resposta = await fetch(caminho);
+  const dados = await resposta.json();
+  if (!resposta.ok) throw new Error(dados.erro || "erro");
+  return dados;
+}
+async function chamar(caminho, corpo) {
+  const resposta = await fetch(caminho, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo || {}),
+  });
+  const dados = await resposta.json();
+  if (!resposta.ok) throw new Error(dados.erro || "erro");
+  return dados;
+}
+
+/* ---------- desenho ---------- */
 function ajustarTela() {
   const caixa = tela.getBoundingClientRect();
   const dpr = window.devicePixelRatio || 1;
@@ -175,32 +362,22 @@ function ajustarTela() {
   contexto.setTransform(dpr, 0, 0, dpr, 0, 0);
   desenhar();
 }
-
 function base() {
-  const lado = Math.min(largura, altura) * 0.92;
+  const lado = Math.min(largura, altura) * 0.9;
   return { lado, ox: (largura - lado) / 2, oy: (altura - lado) / 2 };
 }
-
 function paraTela(no) {
   const { lado, ox, oy } = base();
-  return [
-    (ox + no.x * lado) * vista.escala + vista.x,
-    (oy + no.y * lado) * vista.escala + vista.y,
-  ];
+  return [(ox + no.x * lado) * vista.escala + vista.x, (oy + no.y * lado) * vista.escala + vista.y];
 }
-
 function raioDoNo() {
-  const n = rede.num_nos;
-  const bruto = Math.max(2, Math.min(11, 130 / Math.sqrt(n)));
+  const bruto = Math.max(2.5, Math.min(12, 120 / Math.sqrt(rede.num_nos)));
   return bruto * Math.sqrt(vista.escala);
 }
-
 function estado() {
-  const envolvidos = new Set();
-  const usadas = new Set();
-  const emVoo = [];
+  const envolvidos = new Set(), usadas = new Set(), emVoo = [], chegadas = [];
   let enviadas = 0, consultas = 0, hits = 0, progresso = 0, rodadaAtual = 0;
-  if (!busca) return { envolvidos, usadas, emVoo, enviadas, consultas, hits, progresso, rodadaAtual };
+  if (!busca) return { envolvidos, usadas, emVoo, chegadas, enviadas, consultas, hits, progresso, rodadaAtual };
   envolvidos.add(busca.origem);
   const total = busca.rodadas.length;
   const t = Math.min(tempo, total);
@@ -209,92 +386,107 @@ function estado() {
   busca.rodadas.forEach((rodada, k) => {
     if (k < completas) {
       rodada.forEach((m) => {
-        envolvidos.add(m.para);
-        usadas.add(chave(m.de, m.para));
-        enviadas++;
+        envolvidos.add(m.para); usadas.add(chave(m.de, m.para)); enviadas++;
         if (m.tipo === "hit") hits++; else consultas++;
+        if (k === completas - 1) chegadas.push(m);
       });
     } else if (k === completas && t < total) {
-      rodada.forEach((m) => {
-        emVoo.push(m);
-        enviadas++;
-        if (m.tipo === "hit") hits++; else consultas++;
-      });
+      rodada.forEach((m) => { emVoo.push(m); enviadas++; if (m.tipo === "hit") hits++; else consultas++; });
     }
   });
   rodadaAtual = Math.min(completas + (t < total ? 1 : 0), total);
-  return { envolvidos, usadas, emVoo, enviadas, consultas, hits, progresso, rodadaAtual };
+  return { envolvidos, usadas, emVoo, chegadas, enviadas, consultas, hits, progresso, rodadaAtual };
 }
-
-function chave(a, b) { return a < b ? a + "|" + b : b + "|" + a; }
+function ease(p) { return p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2; }
 
 function desenhar() {
   if (!rede) return;
-  contexto.clearRect(0, 0, largura, altura);
+  const c = contexto;
+  c.clearRect(0, 0, largura, altura);
   const e = estado();
   const raio = raioDoNo();
-  contexto.lineWidth = 1;
-  contexto.strokeStyle = COR.aresta;
-  contexto.beginPath();
+  const concluida = !!busca && tempo >= busca.rodadas.length;
+
+  c.lineWidth = 1; c.strokeStyle = COR.aresta; c.beginPath();
   rede.arestas.forEach(([a, b]) => {
     if (e.usadas.has(chave(a, b))) return;
-    const [x1, y1] = paraTela(indice[a]);
-    const [x2, y2] = paraTela(indice[b]);
-    contexto.moveTo(x1, y1); contexto.lineTo(x2, y2);
+    const [x1, y1] = paraTela(indice[a]), [x2, y2] = paraTela(indice[b]);
+    c.moveTo(x1, y1); c.lineTo(x2, y2);
   });
-  contexto.stroke();
+  c.stroke();
+
   if (e.usadas.size) {
-    contexto.lineWidth = 2;
-    contexto.strokeStyle = COR.usada;
-    contexto.beginPath();
+    c.lineWidth = 2.2; c.strokeStyle = COR.usada; c.lineCap = "round"; c.beginPath();
     e.usadas.forEach((par) => {
       const [a, b] = par.split("|");
-      const [x1, y1] = paraTela(indice[a]);
-      const [x2, y2] = paraTela(indice[b]);
-      contexto.moveTo(x1, y1); contexto.lineTo(x2, y2);
+      const [x1, y1] = paraTela(indice[a]), [x2, y2] = paraTela(indice[b]);
+      c.moveTo(x1, y1); c.lineTo(x2, y2);
     });
-    contexto.stroke();
+    c.stroke();
   }
-  const concluida = busca && tempo >= busca.rodadas.length;
+
+  if (concluida && busca.encontrado && busca.caminho_hit.length > 1) {
+    c.save();
+    c.lineWidth = 3.2; c.strokeStyle = COR.hit; c.shadowColor = COR.hit; c.shadowBlur = 12; c.lineJoin = "round";
+    c.beginPath();
+    busca.caminho_hit.forEach((id, k) => {
+      const [x, y] = paraTela(indice[id]);
+      if (k === 0) c.moveTo(x, y); else c.lineTo(x, y);
+    });
+    c.stroke(); c.restore();
+  }
+
+  e.emVoo.forEach((m) => {
+    const [x1, y1] = paraTela(indice[m.de]), [x2, y2] = paraTela(indice[m.para]);
+    const p = ease(Math.min(1, e.progresso));
+    const x = x1 + (x2 - x1) * p, y = y1 + (y2 - y1) * p;
+    const cor = m.tipo === "hit" ? COR.hit : COR.consulta;
+    const rastro = c.createLinearGradient(x1, y1, x, y);
+    rastro.addColorStop(0, "rgba(0,0,0,0)"); rastro.addColorStop(1, cor);
+    c.save(); c.lineWidth = 2.4; c.strokeStyle = rastro; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x, y); c.stroke(); c.restore();
+  });
+
+  const mostrarRotulos = rede.num_nos <= 60 || raio >= 14;
   rede.nos.forEach((no) => {
     const [x, y] = paraTela(no);
-    if (x < -20 || y < -20 || x > largura + 20 || y > altura + 20) return;
-    let cor = COR.no, r = raio;
-    if (busca && e.envolvidos.has(no.id)) cor = COR.envolvido;
-    if (busca && no.id === busca.origem) { cor = COR.origem; r = raio * 1.7; }
-    if (concluida && busca.encontrado && no.id === busca.dono) { cor = COR.hit; r = raio * 1.7; }
-    contexto.beginPath();
-    contexto.arc(x, y, r, 0, Math.PI * 2);
-    contexto.fillStyle = cor;
-    contexto.fill();
-    contexto.lineWidth = 1.5;
-    contexto.strokeStyle = "#ffffff";
-    contexto.stroke();
+    if (x < -30 || y < -30 || x > largura + 30 || y > altura + 30) return;
+    let cor = COR.no, r = raio, brilho = false;
+    if (busca && e.envolvidos.has(no.id)) { cor = COR.envolvido; brilho = true; }
+    if (busca && no.id === busca.origem) { cor = COR.origem; r = raio * 1.6; brilho = true; }
+    if (concluida && busca.encontrado && no.id === busca.dono) { cor = COR.hit; r = raio * 1.6; brilho = true; }
+    c.save();
+    if (brilho) { c.shadowColor = cor; c.shadowBlur = 14; }
+    c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fillStyle = cor; c.fill();
+    c.restore();
+    c.lineWidth = 1.5; c.strokeStyle = hover === no.id ? "#ffffff" : COR.borda; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.stroke();
     if (caches[no.id]) {
-      contexto.beginPath();
-      contexto.arc(x, y, Math.max(1.5, r * 0.35), 0, Math.PI * 2);
-      contexto.fillStyle = "#191919";
-      contexto.fill();
+      c.beginPath(); c.arc(x, y, Math.max(1.6, r * 0.38), 0, Math.PI * 2); c.fillStyle = "#ffffff"; c.fill();
     }
-    if (raio >= 6) {
-      contexto.fillStyle = COR.texto;
-      contexto.font = "10px system-ui, sans-serif";
-      contexto.textAlign = "center";
-      contexto.fillText(no.id, x, y - r - 3);
+    const destaque = (busca && (no.id === busca.origem || (concluida && no.id === busca.dono))) || hover === no.id;
+    if (mostrarRotulos || destaque) {
+      c.fillStyle = COR.texto; c.font = "600 11px system-ui, sans-serif"; c.textAlign = "center";
+      c.fillText(no.id, x, y - r - 5);
     }
   });
+
+  if (e.progresso > 0 || e.emVoo.length) {
+    e.chegadas.forEach((m) => {
+      const [x, y] = paraTela(indice[m.para]);
+      const p = Math.min(1, e.progresso);
+      c.save(); c.globalAlpha = (1 - p) * 0.85; c.lineWidth = 2;
+      c.strokeStyle = m.tipo === "hit" ? COR.hit : COR.consulta;
+      c.beginPath(); c.arc(x, y, raio * (1.2 + p * 2.6), 0, Math.PI * 2); c.stroke(); c.restore();
+    });
+  }
+
   e.emVoo.forEach((m) => {
-    const [x1, y1] = paraTela(indice[m.de]);
-    const [x2, y2] = paraTela(indice[m.para]);
-    const p = Math.min(1, e.progresso * 1.0);
+    const [x1, y1] = paraTela(indice[m.de]), [x2, y2] = paraTela(indice[m.para]);
+    const p = ease(Math.min(1, e.progresso));
     const x = x1 + (x2 - x1) * p, y = y1 + (y2 - y1) * p;
-    contexto.beginPath();
-    contexto.arc(x, y, Math.max(3, raio * 0.8), 0, Math.PI * 2);
-    contexto.fillStyle = m.tipo === "hit" ? COR.hit : COR.consulta;
-    contexto.fill();
-    contexto.lineWidth = 1.5;
-    contexto.strokeStyle = "#ffffff";
-    contexto.stroke();
+    const cor = m.tipo === "hit" ? COR.hit : COR.consulta;
+    c.save(); c.shadowColor = cor; c.shadowBlur = 16;
+    c.beginPath(); c.arc(x, y, Math.max(3.2, raio * 0.75), 0, Math.PI * 2); c.fillStyle = cor; c.fill(); c.restore();
+    c.lineWidth = 1.6; c.strokeStyle = "#ffffff"; c.beginPath(); c.arc(x, y, Math.max(3.2, raio * 0.75), 0, Math.PI * 2); c.stroke();
   });
   atualizarPainel(e);
 }
@@ -303,27 +495,36 @@ function atualizarPainel(e) {
   if (!busca) return;
   const total = busca.rodadas.length;
   const t = Math.min(tempo, total);
-  $("m-total").textContent = e.enviadas + " / " + busca.mensagens_total;
-  $("m-nos").textContent = e.envolvidos.size + " / " + busca.nos_envolvidos.length;
-  $("m-consultas").textContent = e.consultas + " / " + busca.mensagens_consulta;
-  $("m-hits").textContent = e.hits + " / " + busca.mensagens_hit;
+  $("m-total").innerHTML = `${milhar(e.enviadas)} <small>/ ${milhar(busca.mensagens_total)}</small>`;
+  $("m-nos").innerHTML = `${milhar(e.envolvidos.size)} <small>/ ${milhar(busca.nos_envolvidos.length)}</small>`;
+  $("m-consultas").innerHTML = `${milhar(e.consultas)} <small>/ ${milhar(busca.mensagens_consulta)}</small>`;
+  $("m-hits").innerHTML = `${milhar(e.hits)} <small>/ ${milhar(busca.mensagens_hit)}</small>`;
   $("rotulo-rodada").textContent = e.rodadaAtual + " de " + total;
   const posicao = $("posicao");
   if (document.activeElement !== posicao) posicao.value = t;
-  document.querySelectorAll("#rodadas div").forEach((linha, k) => {
-    linha.classList.toggle("atual", k + 1 === e.rodadaAtual);
+  document.querySelectorAll("#rodadas div[data-k]").forEach((linha) => {
+    linha.classList.toggle("atual", parseInt(linha.dataset.k) + 1 === e.rodadaAtual);
   });
+  const faixa = $("banner");
+  if (tempo >= total) {
+    faixa.style.display = "block";
+    faixa.className = busca.encontrado ? "ok" : "falha";
+    faixa.textContent = busca.encontrado
+      ? `${busca.recurso} encontrado em ${busca.dono} · ${milhar(busca.mensagens_total)} mensagens · ${busca.nos_envolvidos.length} nós`
+      : `${busca.recurso} não encontrado · ${milhar(busca.mensagens_total)} mensagens · ${busca.nos_envolvidos.length} nós`;
+  } else {
+    faixa.style.display = "block";
+    faixa.className = "";
+    faixa.textContent = `rodada ${e.rodadaAtual} de ${total} · ${milhar(e.enviadas)} mensagens até agora`;
+  }
 }
 
 function quadro(agora) {
   if (tocando && busca) {
     const dt = Math.min(0.1, (agora - ultimoQuadro) / 1000);
-    const duracao = 0.9;
-    tempo += (dt / duracao) * parseFloat($("velocidade").value);
+    tempo += (dt / 0.9) * parseFloat($("velocidade").value);
     if (tempo >= busca.rodadas.length) {
-      tempo = busca.rodadas.length;
-      tocando = false;
-      $("tocar").textContent = "Repetir";
+      tempo = busca.rodadas.length; tocando = false; $("tocar").textContent = "Repetir";
     }
     desenhar();
   }
@@ -331,175 +532,272 @@ function quadro(agora) {
   requestAnimationFrame(quadro);
 }
 
-function mostrarErro(texto) { $("erro").textContent = texto || ""; }
+/* ---------- rede ---------- */
+function mostrarMensagem(id, texto, tipo) {
+  const alvo = $(id); alvo.textContent = texto || ""; alvo.className = "msg" + (tipo ? " " + tipo : "");
+}
+function mostrarVerificacoes(lista) {
+  $("verificacoes").innerHTML = (lista || []).map((v) => `
+    <li class="${v.ok ? "ok" : "falha"}"><span class="s">${v.ok ? "✓" : "✗"}</span>
+      <div>${esc(v.titulo)}${v.ok ? "" : `<small>${v.detalhes.map(esc).join("<br>")}${v.total > v.detalhes.length ? `<br>… e mais ${v.total - v.detalhes.length}` : ""}</small>`}</div>
+    </li>`).join("");
+}
+function ajustarVista() { vista = { x: 0, y: 0, escala: 1 }; }
 
-async function chamar(caminho, corpo) {
-  const resposta = await fetch(caminho, {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(corpo || {}),
-  });
-  const dados = await resposta.json();
-  if (!resposta.ok) throw new Error(dados.erro || "erro na busca");
-  return dados;
+function aplicarRede(dados) {
+  rede = dados;
+  indice = {}; rede.vizinhos = {};
+  rede.nos.forEach((no) => { indice[no.id] = no; rede.vizinhos[no.id] = []; });
+  rede.arestas.forEach(([a, b]) => { rede.vizinhos[a].push(b); rede.vizinhos[b].push(a); });
+  const recursos = new Set();
+  rede.nos.forEach((no) => no.recursos.forEach((r) => recursos.add(r)));
+  $("lista-nos").innerHTML = rede.nos.map((no) => `<option value="${esc(no.id)}">`).join("");
+  $("lista-recursos").innerHTML = [...recursos].slice(0, 3000).map((r) => `<option value="${esc(r)}">`).join("");
+  $("algo").innerHTML = rede.algoritmos.map((a) => `<option>${esc(a)}</option>`).join("");
+  const graus = rede.nos.map((no) => rede.vizinhos[no.id].length);
+  $("chips").innerHTML = `
+    <span class="chip"><b>${esc(rede.titulo)}</b></span>
+    <span class="chip"><b>${milhar(rede.num_nos)}</b> nós</span>
+    <span class="chip"><b>${milhar(rede.arestas.length)}</b> arestas</span>
+    <span class="chip">vizinhos <b>${Math.min(...graus)}–${Math.max(...graus)}</b></span>
+    <span class="chip ok">✓ rede válida</span>`;
+  mostrarVerificacoes(rede.verificacoes);
+  $("texto-config").value = rede.arquivo || "# rede grande demais para mostrar aqui: use \"baixar a rede atual\"";
+  const primeira = (rede.sugestoes || [])[0];
+  $("origem").value = primeira ? primeira.node_id : rede.nos[0].id;
+  $("recurso").value = primeira ? primeira.resource_id : "";
+  $("ttl").value = primeira ? primeira.ttl : 4;
+  $("algo").value = primeira ? primeira.algo : rede.algoritmos[0];
+  $("sugestoes").innerHTML = (rede.sugestoes || []).map((s, k) =>
+    `<button class="sugestao" data-k="${k}"><b>${esc(s.algo)}</b><span>${esc(s.node_id)} → ${esc(s.resource_id)} · ttl ${s.ttl}</span></button>`).join("")
+    || `<div class="dica-pequena">Sem sugestão: o nó sorteado já tem todos os recursos.</div>`;
+  document.querySelectorAll(".sugestao").forEach((botao) =>
+    botao.addEventListener("click", () => executarSugestao(rede.sugestoes[parseInt(botao.dataset.k)])));
+  busca = null; tempo = 0; tocando = false; caches = {}; historico = []; atualDoHistorico = -1;
+  $("painel-resultado").classList.add("oculto"); $("painel-historico").classList.add("oculto");
+  $("banner").style.display = "none"; $("historico").innerHTML = "";
+  listarCaches(); marcarExemploAtual(); ajustarVista(); desenhar();
 }
 
+function marcarExemploAtual() {
+  document.querySelectorAll(".exemplo").forEach((b) => b.classList.toggle("atual", b.dataset.titulo === rede.titulo));
+}
+
+async function usarRede(promessa, botao, textoOcupado) {
+  const rotulo = botao ? botao.textContent : "";
+  if (botao) { botao.disabled = true; botao.textContent = textoOcupado; }
+  try {
+    const resposta = await promessa();
+    if (!resposta.ok) {
+      mostrarMensagem("msg-rede", resposta.erro, "erro"); mostrarVerificacoes(resposta.verificacoes);
+      return false;
+    }
+    aplicarRede(resposta.rede);
+    mostrarMensagem("msg-rede", "Rede carregada e validada.", "ok");
+    return true;
+  } catch (erro) {
+    mostrarMensagem("msg-rede", erro.message, "erro"); return false;
+  } finally {
+    if (botao) { botao.disabled = false; botao.textContent = rotulo; }
+  }
+}
+
+/* ---------- busca ---------- */
 function listarCaches() {
   const nos = Object.keys(caches).sort((a, b) => parseInt(a.slice(1)) - parseInt(b.slice(1)));
   $("caches").innerHTML = nos.length
-    ? nos.map((no) => `<div><b>${no}</b>: ${Object.entries(caches[no]).map(([r, d]) => r + " → " + d).join(", ")}</div>`).join("")
+    ? nos.map((no) => `<div><b>${esc(no)}</b>: ${Object.entries(caches[no]).map(([r, d]) => esc(r) + " → " + esc(d)).join(", ")}</div>`).join("")
     : "(vazios)";
 }
-
 function descreverResultado() {
   const r = busca;
-  let situacao;
-  if (r.encontrado) {
-    const via = r.por_cache ? ` (informado pelo cache de ${r.caminho_hit[0]})` : "";
-    situacao = `<span class="ok">encontrado em ${r.dono}${via}</span>`;
-  } else {
-    situacao = `<span class="falha">não encontrado</span>`;
-  }
-  let texto = `<div><b>${r.algoritmo}</b>: ${r.recurso} a partir de ${r.origem}, ttl ${r.ttl}</div><div>${situacao}</div>`;
-  if (r.caminho_hit.length > 1) texto += `<div>caminho do hit: ${r.caminho_hit.join(" → ")}</div>`;
+  const via = r.por_cache ? ` (informado pelo cache de ${esc(r.caminho_hit[0])})` : "";
+  const situacao = r.encontrado ? `<span class="ok">encontrado em ${esc(r.dono)}${via}</span>` : `<span class="falha">não encontrado</span>`;
+  let texto = `<div><b>${esc(r.algoritmo)}</b>: ${esc(r.recurso)} a partir de ${esc(r.origem)}, ttl ${r.ttl}</div><div>${situacao}</div>`;
+  if (r.caminho_hit.length > 1) texto += `<div style="color:var(--texto-2)">caminho do hit: ${r.caminho_hit.map(esc).join(" → ")}</div>`;
   $("resumo").innerHTML = texto;
   $("rodadas").innerHTML = r.rodadas.map((rodada, k) => {
-    const c = rodada.filter((m) => m.tipo === "consulta").length;
-    const h = rodada.length - c;
-    return `<div data-k="${k}">rodada ${k + 1}: ${c} consulta(s)${h ? ", " + h + " hit(s)" : ""}</div>`;
+    const q = rodada.filter((m) => m.tipo === "consulta").length, h = rodada.length - q;
+    return `<div data-k="${k}">rodada ${k + 1}: ${q} consulta(s)${h ? ", " + h + " hit(s)" : ""}</div>`;
   }).join("") || "<div>nenhuma mensagem (resposta local)</div>";
-  document.querySelectorAll("#rodadas div[data-k]").forEach((linha) => {
-    linha.addEventListener("click", () => {
-      tocando = false; $("tocar").textContent = "Continuar";
-      tempo = parseInt(linha.dataset.k) + 0.999; desenhar();
-    });
-  });
+  document.querySelectorAll("#rodadas div[data-k]").forEach((linha) =>
+    linha.addEventListener("click", () => { tocando = false; $("tocar").textContent = "Continuar"; tempo = parseInt(linha.dataset.k) + 0.999; desenhar(); }));
 }
+function listarHistorico() {
+  $("painel-historico").classList.toggle("oculto", historico.length === 0);
+  $("historico").innerHTML = historico.map((h, k) => `
+    <tr class="linha${k === atualDoHistorico ? " atual" : ""}" data-k="${k}">
+      <td>${esc(h.algoritmo)}</td>
+      <td>${esc(h.origem)} → ${esc(h.recurso)}<br><span style="color:var(--texto-2)">ttl ${h.ttl} · ${h.encontrado ? "achou em " + esc(h.dono) : "não achou"}</span></td>
+      <td class="num">${milhar(h.mensagens_total)}</td><td class="num">${h.nos_envolvidos.length}</td>
+    </tr>`).join("");
+  document.querySelectorAll("#historico tr.linha").forEach((linha) =>
+    linha.addEventListener("click", () => mostrarBusca(historico[parseInt(linha.dataset.k)], parseInt(linha.dataset.k))));
+}
+function mostrarBusca(resultado, posicaoNoHistorico) {
+  busca = resultado; atualDoHistorico = posicaoNoHistorico;
+  $("painel-resultado").classList.remove("oculto");
+  descreverResultado();
+  $("posicao").max = busca.rodadas.length;
+  tempo = 0; tocando = busca.rodadas.length > 0; $("tocar").textContent = tocando ? "Pausar" : "Repetir";
+  listarHistorico(); desenhar();
+}
+function mostrarErro(texto) { mostrarMensagem("erro", texto, texto ? "erro" : ""); }
 
+async function pedirBusca(parametros) {
+  const resultado = await chamar("/api/buscar", parametros);
+  caches = resultado.caches; listarCaches();
+  historico.push(resultado);
+  return resultado;
+}
 async function buscar() {
   mostrarErro("");
   const ttl = parseInt($("ttl").value);
   try {
-    busca = await chamar("/api/buscar", {
-      node_id: $("origem").value.trim(),
-      resource_id: $("recurso").value.trim(),
-      ttl: Number.isNaN(ttl) ? null : ttl,
-      algo: $("algo").value,
+    const resultado = await pedirBusca({
+      node_id: $("origem").value.trim(), resource_id: $("recurso").value.trim(),
+      ttl: Number.isNaN(ttl) ? null : ttl, algo: $("algo").value,
     });
-  } catch (erro) { mostrarErro(erro.message); return; }
-  caches = busca.caches;
-  listarCaches();
-  descreverResultado();
-  $("painel-animacao").classList.remove("oculto");
-  $("painel-resultado").classList.remove("oculto");
-  $("posicao").max = busca.rodadas.length;
-  tempo = 0;
-  tocando = busca.rodadas.length > 0;
-  $("tocar").textContent = "Pausar";
-  desenhar();
+    mostrarBusca(resultado, historico.length - 1);
+  } catch (erro) { mostrarErro(erro.message); }
+}
+function executarSugestao(s) {
+  $("origem").value = s.node_id; $("recurso").value = s.resource_id; $("ttl").value = s.ttl; $("algo").value = s.algo;
+  buscar();
+}
+async function compararTodos() {
+  const botao = $("comparar"); const rotulo = botao.textContent;
+  if (!rede.sugestoes.length) return;
+  botao.disabled = true; botao.textContent = "Rodando…"; mostrarErro("");
+  try {
+    let ultimo = null;
+    for (const s of rede.sugestoes) {
+      await chamar("/api/limpar");
+      ultimo = await pedirBusca({ node_id: s.node_id, resource_id: s.resource_id, ttl: s.ttl, algo: s.algo });
+    }
+    await chamar("/api/limpar"); caches = {}; listarCaches();
+    mostrarBusca(historico[historico.length - rede.sugestoes.length], historico.length - rede.sugestoes.length);
+    listarHistorico();
+  } catch (erro) { mostrarErro(erro.message); }
+  finally { botao.disabled = false; botao.textContent = rotulo; }
 }
 
-function irParaRodada(k) {
-  if (!busca) return;
-  tocando = false; $("tocar").textContent = "Continuar";
-  tempo = Math.max(0, Math.min(busca.rodadas.length, k)); desenhar();
-}
-
+/* ---------- interação com a tela ---------- */
 function noSob(xm, ym) {
-  const raio = Math.max(raioDoNo() * 1.6, 6);
+  const raio = Math.max(raioDoNo() * 1.7, 7);
   let melhor = null, distancia = raio * raio;
   rede.nos.forEach((no) => {
-    const [x, y] = paraTela(no);
-    const d = (x - xm) ** 2 + (y - ym) ** 2;
+    const [x, y] = paraTela(no); const d = (x - xm) ** 2 + (y - ym) ** 2;
     if (d <= distancia) { distancia = d; melhor = no; }
   });
   return melhor;
 }
-
 let arrasto = null, moveu = false;
-tela.addEventListener("mousedown", (ev) => {
-  arrasto = { x: ev.clientX, y: ev.clientY, vx: vista.x, vy: vista.y };
-  moveu = false; tela.classList.add("arrastando");
-});
+tela.addEventListener("mousedown", (ev) => { arrasto = { x: ev.clientX, y: ev.clientY, vx: vista.x, vy: vista.y }; moveu = false; tela.classList.add("arrastando"); });
 window.addEventListener("mouseup", () => { arrasto = null; tela.classList.remove("arrastando"); });
 tela.addEventListener("mousemove", (ev) => {
+  if (!rede) return;
   const caixa = tela.getBoundingClientRect();
   const xm = ev.clientX - caixa.left, ym = ev.clientY - caixa.top;
   if (arrasto) {
     const dx = ev.clientX - arrasto.x, dy = ev.clientY - arrasto.y;
     if (Math.abs(dx) + Math.abs(dy) > 3) moveu = true;
-    vista.x = arrasto.vx + dx; vista.y = arrasto.vy + dy;
-    desenhar();
-    return;
+    vista.x = arrasto.vx + dx; vista.y = arrasto.vy + dy; desenhar(); return;
   }
-  const no = rede && noSob(xm, ym);
+  const no = noSob(xm, ym);
+  const anterior = hover; hover = no ? no.id : null;
   if (no) {
-    const itens = Object.entries(caches[no.id] || {}).map(([r, d]) => r + " → " + d);
-    dica.innerHTML = `<b>${no.id}</b> · ${rede.vizinhos[no.id].length} vizinhos<br>recursos: ${no.recursos.join(", ")}` +
+    const itens = Object.entries(caches[no.id] || {}).map(([r, d]) => esc(r) + " → " + esc(d));
+    dica.innerHTML = `<b>${esc(no.id)}</b> · ${rede.vizinhos[no.id].length} vizinhos<br>vizinhos: ${rede.vizinhos[no.id].map(esc).join(", ")}<br>recursos: ${no.recursos.map(esc).join(", ")}` +
       (itens.length ? `<br>cache: ${itens.join(", ")}` : "");
     dica.style.display = "block";
-    dica.style.left = Math.min(xm + 14, largura - 290) + "px";
-    dica.style.top = (ym + 14) + "px";
+    dica.style.left = Math.max(8, Math.min(xm + 16, largura - 296)) + "px";
+    dica.style.top = Math.max(8, Math.min(ym + 16, altura - 120)) + "px";
   } else dica.style.display = "none";
+  if (anterior !== hover && !tocando) desenhar();
 });
-tela.addEventListener("mouseleave", () => { dica.style.display = "none"; });
+tela.addEventListener("mouseleave", () => { dica.style.display = "none"; hover = null; if (!tocando) desenhar(); });
 tela.addEventListener("click", (ev) => {
   if (moveu || !rede) return;
   const caixa = tela.getBoundingClientRect();
   const no = noSob(ev.clientX - caixa.left, ev.clientY - caixa.top);
-  if (no) { $("origem").value = no.id; if (!$("recurso").value) $("recurso").value = ""; }
+  if (no) $("origem").value = no.id;
 });
+function zoom(fator, xm, ym) {
+  const nova = Math.max(0.5, Math.min(40, vista.escala * fator)); const razao = nova / vista.escala;
+  vista.x = xm - (xm - vista.x) * razao; vista.y = ym - (ym - vista.y) * razao; vista.escala = nova; desenhar();
+}
 tela.addEventListener("wheel", (ev) => {
   ev.preventDefault();
   const caixa = tela.getBoundingClientRect();
-  const xm = ev.clientX - caixa.left, ym = ev.clientY - caixa.top;
-  const fator = ev.deltaY < 0 ? 1.15 : 1 / 1.15;
-  const nova = Math.max(0.5, Math.min(40, vista.escala * fator));
-  const razao = nova / vista.escala;
-  vista.x = xm - (xm - vista.x) * razao;
-  vista.y = ym - (ym - vista.y) * razao;
-  vista.escala = nova;
-  desenhar();
+  zoom(ev.deltaY < 0 ? 1.15 : 1 / 1.15, ev.clientX - caixa.left, ev.clientY - caixa.top);
 }, { passive: false });
+$("mais").addEventListener("click", () => zoom(1.3, largura / 2, altura / 2));
+$("menos").addEventListener("click", () => zoom(1 / 1.3, largura / 2, altura / 2));
+$("ajustar").addEventListener("click", () => { ajustarVista(); desenhar(); });
 
+/* ---------- controles ---------- */
 $("buscar").addEventListener("click", buscar);
-["origem", "recurso", "ttl"].forEach((id) =>
-  $(id).addEventListener("keydown", (ev) => { if (ev.key === "Enter") buscar(); }));
+["origem", "recurso", "ttl"].forEach((id) => $(id).addEventListener("keydown", (ev) => { if (ev.key === "Enter") buscar(); }));
+$("comparar").addEventListener("click", compararTodos);
 $("limpar").addEventListener("click", async () => {
   mostrarErro("");
-  try { const dados = await chamar("/api/limpar"); caches = dados.caches; listarCaches(); desenhar(); }
-  catch (erro) { mostrarErro(erro.message); }
+  try { const dados = await chamar("/api/limpar"); caches = dados.caches; listarCaches(); desenhar(); } catch (erro) { mostrarErro(erro.message); }
 });
 $("tocar").addEventListener("click", () => {
   if (!busca) return;
   if (tempo >= busca.rodadas.length) tempo = 0;
-  tocando = !tocando;
-  $("tocar").textContent = tocando ? "Pausar" : "Continuar";
+  tocando = !tocando; $("tocar").textContent = tocando ? "Pausar" : "Continuar";
 });
-$("reiniciar").addEventListener("click", () => {
-  if (!busca) return;
-  tempo = 0; tocando = busca.rodadas.length > 0; $("tocar").textContent = "Pausar"; desenhar();
-});
+$("reiniciar").addEventListener("click", () => { if (!busca) return; tempo = 0; tocando = busca.rodadas.length > 0; $("tocar").textContent = "Pausar"; desenhar(); });
+function irParaRodada(k) { if (!busca) return; tocando = false; $("tocar").textContent = "Continuar"; tempo = Math.max(0, Math.min(busca.rodadas.length, k)); desenhar(); }
 $("anterior").addEventListener("click", () => irParaRodada(Math.ceil(tempo) - 1));
 $("proximo").addEventListener("click", () => irParaRodada(Math.floor(tempo) + 1));
-$("posicao").addEventListener("input", () => {
-  tocando = false; $("tocar").textContent = "Continuar";
-  tempo = parseFloat($("posicao").value); desenhar();
-});
+$("posicao").addEventListener("input", () => { tocando = false; $("tocar").textContent = "Continuar"; tempo = parseFloat($("posicao").value); desenhar(); });
 window.addEventListener("resize", ajustarTela);
 
+document.querySelectorAll(".abas button").forEach((botao) => botao.addEventListener("click", () => {
+  document.querySelectorAll(".abas button").forEach((b) => b.classList.toggle("ativa", b === botao));
+  document.querySelectorAll(".painel-aba").forEach((p) => p.classList.toggle("ativa", p.id === "aba-" + botao.dataset.aba));
+}));
+$("gerar").addEventListener("click", () => {
+  const semente = $("g-semente").value.trim();
+  const corpo = {
+    topologia: $("g-topologia").value, num_nos: parseInt($("g-nos").value), replicas: parseInt($("g-replicas").value),
+  };
+  if (semente !== "") corpo.semente = parseInt(semente);
+  usarRede(() => chamar("/api/gerar", corpo), $("gerar"), "Gerando…");
+});
+$("carregar").addEventListener("click", () => {
+  const texto = $("texto-config").value;
+  const formato = texto.trim().startsWith("{") ? "json" : "yaml";
+  usarRede(() => chamar("/api/carregar", { texto, formato }), $("carregar"), "Validando…");
+});
+$("arquivo-entrada").addEventListener("change", (ev) => {
+  const arquivo = ev.target.files[0];
+  if (!arquivo) return;
+  const leitor = new FileReader();
+  leitor.onload = () => {
+    $("texto-config").value = leitor.result;
+    const formato = arquivo.name.toLowerCase().endsWith(".json") ? "json" : "yaml";
+    usarRede(() => chamar("/api/carregar", { texto: leitor.result, formato }), $("carregar"), "Validando…");
+  };
+  leitor.readAsText(arquivo);
+});
+
 async function iniciar() {
-  const resposta = await fetch("/api/rede");
-  rede = await resposta.json();
-  rede.vizinhos = {};
-  rede.nos.forEach((no) => { indice[no.id] = no; rede.vizinhos[no.id] = []; });
-  rede.arestas.forEach(([a, b]) => { rede.vizinhos[a].push(b); rede.vizinhos[b].push(a); });
-  $("lista-nos").innerHTML = rede.nos.map((no) => `<option value="${no.id}">`).join("");
-  const recursos = new Set();
-  rede.nos.forEach((no) => no.recursos.forEach((r) => recursos.add(r)));
-  $("lista-recursos").innerHTML = [...recursos].slice(0, 5000).map((r) => `<option value="${r}">`).join("");
-  $("algo").innerHTML = rede.algoritmos.map((a) => `<option>${a}</option>`).join("");
-  $("origem").value = rede.nos[0].id;
-  $("info-rede").textContent = `${rede.num_nos} nós, ${rede.arestas.length} arestas, ${recursos.size} recursos distintos`;
+  try {
+    const [catalogo, dados] = await Promise.all([pegar("/api/exemplos"), pegar("/api/rede")]);
+    exemplosDisponiveis = catalogo.exemplos;
+    $("lista-exemplos").innerHTML = catalogo.exemplos.map((ex) =>
+      `<button class="exemplo" data-id="${esc(ex.id)}" data-titulo="${esc(ex.titulo)}"><b>${esc(ex.titulo)}</b><span>${esc(ex.descricao)}</span></button>`).join("");
+    document.querySelectorAll(".exemplo").forEach((botao) => botao.addEventListener("click", () => {
+      usarRede(() => chamar("/api/exemplo", { id: botao.dataset.id }), null);
+    }));
+    $("g-topologia").innerHTML = catalogo.topologias.map((t) => `<option value="${esc(t.id)}">${esc(t.rotulo)}</option>`).join("");
+    $("g-nos").max = catalogo.maximo_de_nos;
+    aplicarRede(dados);
+  } catch (erro) { mostrarMensagem("msg-rede", erro.message, "erro"); }
   ajustarTela();
   requestAnimationFrame(quadro);
 }

@@ -64,7 +64,9 @@ def criar_parser():
     visual = subcomandos.add_parser(
         "visualizar", help="mostra a rede no navegador e anima as buscas"
     )
-    visual.add_argument("--rede", required=True, help="arquivo YAML ou JSON")
+    visual.add_argument(
+        "--rede", help="arquivo YAML ou JSON (sem ele, abre com o exemplo do enunciado)"
+    )
     visual.add_argument("--porta", type=int, default=8000)
     visual.add_argument("--semente", type=int, help="semente do random walk")
     visual.add_argument("--nao_abrir", action="store_true")
@@ -223,6 +225,9 @@ def main(argv=None, escrever=print, ler=input):
         return 0
     if argumentos.comando == "graficos":
         desenhar_estudo(argumentos.pasta, escrever)
+        return 0
+    if argumentos.comando == "visualizar" and argumentos.rede is None:
+        servir(None, argumentos.porta, argumentos.semente, not argumentos.nao_abrir, escrever)
         return 0
     rede, codigo = carregar_rede_validada(argumentos.rede, escrever)
     if rede is None:

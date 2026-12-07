@@ -4,7 +4,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.ticker import FuncFormatter, LogLocator
+from matplotlib.ticker import FuncFormatter, LogLocator, NullFormatter
 
 from p2p.experimentos import TOPOLOGIAS_DO_ESTUDO, linha_do_custo
 from p2p.tabelas import ORDEM, ROTULOS
@@ -281,7 +281,7 @@ def grafico_cauda(linhas, caminho):
 
 def grafico_por_topologia(linhas, variavel, rotulo_x, caminho, titulo):
     nomes = _nomes_presentes(linhas)
-    figura, eixos = _nova_figura(1, len(nomes), 4.4 * len(nomes), 4.8, sharey=True)
+    figura, eixos = _nova_figura(1, len(nomes), 4.4 * len(nomes), 4.8)
     for coluna, nome in enumerate(nomes):
         eixo = eixos[0][coluna]
         for algoritmo in ALGORITMOS_NA_ORDEM:
@@ -304,10 +304,14 @@ def grafico_por_topologia(linhas, variavel, rotulo_x, caminho, titulo):
                     label=NOMES_DOS_ALGORITMOS[algoritmo],
                 )
         _eixo_logaritmico(eixo, "x")
+        valores_x = sorted({l[variavel] for l in linhas if l["topologia"] == nome})
+        eixo.set_xticks(valores_x)
+        eixo.xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g}"))
+        eixo.xaxis.set_minor_formatter(NullFormatter())
         eixo.set_title(ROTULOS[nome], fontsize=10)
         eixo.set_xlabel(rotulo_x)
         eixo.set_ylim(bottom=0)
-    eixos[0][0].set_ylabel("mensagens por busca (TTL com sucesso ≥ 95%)")
+        eixo.set_ylabel("mensagens por busca (TTL com sucesso ≥ 95%)")
     _legenda(eixos[0][0], loc="upper left")
     _salvar(figura, caminho, titulo)
 

@@ -176,3 +176,95 @@ def test_pagina_usa_a_api_do_servidor():
 
     for rota in ("/api/rede", "/api/buscar", "/api/limpar"):
         assert rota in texto
+
+
+def test_dados_da_rede_trazem_sugestoes_e_as_quatro_verificacoes(sessao):
+    dados = sessao.dados_da_rede()
+
+    assert [v["ok"] for v in dados["verificacoes"]] == [True] * 4
+    assert [s["algo"] for s in dados["sugestoes"]] == dados["algoritmos"]
+    assert len({(s["node_id"], s["resource_id"]) for s in dados["sugestoes"]}) == 1
+    assert "num_nodes: 12" in dados["arquivo"]
+
+
+def test_sessao_sem_rede_abre_com_o_exemplo_do_enunciado():
+    assert SessaoVisual(semente=1).dados_da_rede()["num_nos"] == 12
+
+
+def test_gerar_cria_rede_valida_e_reaproveita_a_semente(sessao):
+    corpo = {"topologia": "small_world", "num_nos": 40, "replicas": 2, "semente": 9}
+
+    primeira = sessao.gerar(corpo)
+    arquivo = primeira["rede"]["arquivo"]
+    segunda = sessao.gerar(corpo)
+
+    assert primeira["ok"] and primeira["rede"]["num_nos"] == 40
+    assert all(v["ok"] for v in primeira["rede"]["verificacoes"])
+    assert segunda["rede"]["arquivo"] == arquivo
+
+
+def test_gerar_rejeita_topologia_desconhecida_e_tamanho_excessivo(sessao):
+    with pytest.raises(ValueError):
+        sessao.gerar({"topologia": "nenhuma", "num_nos": 20, "replicas": 2})
+    with pytest.raises(ValueError):
+        sessao.gerar({"topologia": "aleatoria", "num_nos": 10**6, "replicas": 2})
+
+
+def test_usar_exemplo_troca_a_rede_e_zera_os_caches(sessao):
+    sessao.buscar({"node_id": "n1", "resource_id": "r17", "ttl": 6, "algo": "informed_flooding"})
+
+    resposta = sessao.usar_exemplo({"id": "gerado:grade_36"})
+
+    assert resposta["ok"] and resposta["rede"]["num_nos"] == 36
+    assert sessao.limpar_caches() == {"caches": {}}
+    with pytest.raises(ValueError):
+        sessao.usar_exemplo({"id": "nao_existe"})
+
+
+def test_carregar_arquivo_aceita_a_rede_exportada_e_recusa_a_invalida(sessao):
+    texto = sessao.dados_da_rede()["arquivo"]
+    assert sessao.carregar_arquivo({"texto": texto, "formato": "yaml"})["ok"]
+
+    sem_recurso = texto.replace("n3: r6", "n3:")
+    recusa = sessao.carregar_arquivo({"texto": sem_recurso, "formato": "yaml"})
+    assert not recusa["ok"] or any(not v["ok"] for v in recusa["verificacoes"])
+    assert sessao.dados_da_rede()["num_nos"] == 12
+
+    ilegivel = sessao.carregar_arquivo({"texto": "num_nodes: 2", "formato": "yaml"})
+    assert not ilegivel["ok"] and ilegivel["erro"]
+
+
+def test_servidor_expoe_exemplos_arquivo_e_troca_de_rede(servidor):
+    codigo, _, corpo = pedir(servidor + "/api/exemplos")
+    catalogo = json.loads(corpo)
+    assert codigo == 200 and len(catalogo["exemplos"]) >= 9 and len(catalogo["topologias"]) == 9
+
+    codigo, cabecalhos, corpo = pedir(servidor + "/api/arquivo")
+    assert codigo == 200 and b"num_nodes: 12" in corpo and "attachment" in cabecalhos["Content-Disposition"]
+
+    codigo, _, corpo = pedir(
+        servidor + "/api/gerar", {"topologia": "grade", "num_nos": 25, "replicas": 2, "semente": 1}
+    )
+    assert codigo == 200 and json.loads(corpo)["rede"]["num_nos"] == 25
+    assert json.loads(pedir(servidor + "/api/rede")[2])["num_nos"] == 25
+
+    assert pedir(servidor + "/api/gerar", {"topologia": "xyz", "num_nos": 20})[0] == 400
+
+
+def test_comando_visualizar_aceita_ficar_sem_rede(monkeypatch):
+    chamadas = []
+    monkeypatch.setattr("p2p.cli.servir", lambda *a: chamadas.append(a))
+
+    assert main(["visualizar", "--nao_abrir"], escrever=lambda _: None) == 0
+    assert chamadas and chamadas[0][0] is None
+
+
+def test_pagina_traz_o_fluxo_do_enunciado():
+    texto = PAGINA.read_text(encoding="utf-8")
+
+    for trecho in (
+        "/api/exemplos", "/api/gerar", "/api/carregar", "/api/exemplo", "/api/arquivo",
+        "node_id", "resource_id", "ttl", "algo",
+        "total de mensagens trocadas", "total de nós envolvidos",
+    ):
+        assert trecho in texto
