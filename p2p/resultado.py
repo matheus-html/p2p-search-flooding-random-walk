@@ -15,6 +15,7 @@ class ResultadoBusca:
     nos_envolvidos: frozenset
     mensagens_por_rodada: list = field(default_factory=list)
     caminho_hit: list = field(default_factory=list)
+    por_cache: bool = False
 
     @property
     def mensagens(self):

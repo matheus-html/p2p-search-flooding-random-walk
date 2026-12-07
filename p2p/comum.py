@@ -9,6 +9,10 @@ def novo_query_id():
     return f"q{next(_contador)}"
 
 
+def nome_do_algoritmo(base, caches):
+    return base if caches is None else f"informed_{base}"
+
+
 def conferir_parametros(rede, origem, ttl):
     if origem not in rede.recursos:
         raise ValueError(f"nó de origem inexistente: {origem}")
@@ -23,7 +27,7 @@ def caminho_ate_origem(consultas_vistas, query_id, no):
     return caminho
 
 
-def resultado_local(algoritmo, origem, recurso, ttl, query_id):
+def resultado_local(algoritmo, origem, recurso, ttl, query_id, dono, por_cache):
     return ResultadoBusca(
         algoritmo=algoritmo,
         origem=origem,
@@ -31,7 +35,8 @@ def resultado_local(algoritmo, origem, recurso, ttl, query_id):
         ttl=ttl,
         query_id=query_id,
         encontrado=True,
-        dono=origem,
+        dono=dono,
         nos_envolvidos=frozenset({origem}),
         caminho_hit=[origem],
+        por_cache=por_cache,
     )

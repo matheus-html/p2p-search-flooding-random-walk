@@ -15,3 +15,4 @@ class Mensagem:
     ttl: int | None
     saltos: int
     dono: str | None = None
+    respondedor: str | None = None

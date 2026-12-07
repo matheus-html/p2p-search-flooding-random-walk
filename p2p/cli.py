@@ -1,0 +1,160 @@
+import argparse
+import random
+
+from p2p.busca import ALGORITMOS, executar_busca
+from p2p.cache import criar_caches
+from p2p.leitor import ErroDeLeitura, carregar_rede
+from p2p.rede import numero_do_no
+from p2p.validador import validar
+
+AJUDA_INTERATIVA = (
+    "comandos: buscar <node_id> <resource_id> <ttl> <algo> | caches | limpar | sair"
+)
+
+
+def criar_parser():
+    parser = argparse.ArgumentParser(
+        prog="p2p", description="Busca de recursos em redes P2P não estruturadas"
+    )
+    subcomandos = parser.add_subparsers(dest="comando", required=True)
+
+    validacao = subcomandos.add_parser("validar", help="valida o arquivo da rede")
+    validacao.add_argument("--rede", required=True, help="arquivo YAML ou JSON")
+
+    busca = subcomandos.add_parser("buscar", help="executa uma busca")
+    busca.add_argument("--rede", required=True, help="arquivo YAML ou JSON")
+    busca.add_argument("--node_id", required=True, help="nó que inicia a busca")
+    busca.add_argument("--resource_id", required=True, help="recurso buscado")
+    busca.add_argument("--ttl", required=True, type=int, help="TTL da busca")
+    busca.add_argument("--algo", required=True, choices=ALGORITMOS)
+    busca.add_argument("--semente", type=int, help="semente do random walk")
+
+    interativo = subcomandos.add_parser(
+        "interativo", help="sessão com várias buscas e caches persistentes"
+    )
+    interativo.add_argument("--rede", required=True, help="arquivo YAML ou JSON")
+    interativo.add_argument("--semente", type=int, help="semente do random walk")
+    return parser
+
+
+def carregar_rede_validada(caminho, escrever):
+    try:
+        rede = carregar_rede(caminho)
+    except ErroDeLeitura as erro:
+        escrever(f"erro ao ler a rede: {erro}")
+        return None, 2
+    problemas = validar(rede)
+    if problemas:
+        escrever("rede inválida:")
+        for problema in problemas:
+            escrever(f"  - [{problema.regra}] {problema.mensagem}")
+        return None, 1
+    return rede, 0
+
+
+def formatar_resultado(resultado):
+    if resultado.encontrado:
+        detalhe = ""
+        if resultado.por_cache:
+            detalhe = f" (informado pelo cache de {resultado.caminho_hit[0]})"
+        situacao = f"encontrado em {resultado.dono}{detalhe}"
+    else:
+        situacao = "não encontrado"
+    nos = sorted(resultado.nos_envolvidos, key=numero_do_no)
+    linhas = [
+        f"algoritmo: {resultado.algoritmo}",
+        f"busca: {resultado.recurso} a partir de {resultado.origem} (ttl {resultado.ttl})",
+        f"resultado: {situacao}",
+        f"mensagens trocadas: {resultado.mensagens_total} "
+        f"(consultas: {resultado.mensagens_consulta}, hits: {resultado.mensagens_hit})",
+        f"nós envolvidos: {resultado.num_nos_envolvidos} ({', '.join(nos)})",
+        f"rodadas: {resultado.rodadas}",
+    ]
+    if len(resultado.caminho_hit) > 1:
+        linhas.append(f"caminho do hit: {' -> '.join(resultado.caminho_hit)}")
+    return "\n".join(linhas)
+
+
+def formatar_caches(caches):
+    linhas = []
+    for no in sorted(caches, key=numero_do_no):
+        if caches[no]:
+            entradas = ", ".join(
+                f"{recurso} -> {dono}" for recurso, dono in sorted(caches[no].items())
+            )
+            linhas.append(f"{no}: {entradas}")
+    return "\n".join(linhas) if linhas else "(caches vazios)"
+
+
+def _comando_buscar(rede, caches, argumentos, aleatorio, escrever):
+    if len(argumentos) != 4:
+        escrever("uso: buscar <node_id> <resource_id> <ttl> <algo>")
+        return
+    origem, recurso, ttl_texto, algoritmo = argumentos
+    try:
+        ttl = int(ttl_texto)
+    except ValueError:
+        escrever("erro: ttl deve ser um inteiro")
+        return
+    try:
+        resultado = executar_busca(
+            rede, caches, origem, recurso, ttl, algoritmo, aleatorio
+        )
+    except ValueError as erro:
+        escrever(f"erro: {erro}")
+        return
+    escrever(formatar_resultado(resultado))
+
+
+def sessao_interativa(rede, aleatorio, ler=input, escrever=print):
+    caches = criar_caches(rede)
+    escrever(AJUDA_INTERATIVA)
+    while True:
+        try:
+            linha = ler("p2p> ")
+        except EOFError:
+            break
+        partes = linha.split()
+        if not partes:
+            continue
+        comando, argumentos = partes[0], partes[1:]
+        if comando == "sair":
+            break
+        if comando == "buscar":
+            _comando_buscar(rede, caches, argumentos, aleatorio, escrever)
+        elif comando == "caches":
+            escrever(formatar_caches(caches))
+        elif comando == "limpar":
+            caches = criar_caches(rede)
+            escrever("caches limpos")
+        else:
+            escrever(AJUDA_INTERATIVA)
+
+
+def main(argv=None, escrever=print, ler=input):
+    argumentos = criar_parser().parse_args(argv)
+    rede, codigo = carregar_rede_validada(argumentos.rede, escrever)
+    if rede is None:
+        return codigo
+    if argumentos.comando == "validar":
+        escrever(f"rede válida: {rede.num_nos} nós, {rede.num_arestas} arestas")
+        return 0
+    aleatorio = random.Random(argumentos.semente)
+    if argumentos.comando == "buscar":
+        try:
+            resultado = executar_busca(
+                rede,
+                criar_caches(rede),
+                argumentos.node_id,
+                argumentos.resource_id,
+                argumentos.ttl,
+                argumentos.algo,
+                aleatorio,
+            )
+        except ValueError as erro:
+            escrever(f"erro: {erro}")
+            return 2
+        escrever(formatar_resultado(resultado))
+        return 0
+    sessao_interativa(rede, aleatorio, ler, escrever)
+    return 0
