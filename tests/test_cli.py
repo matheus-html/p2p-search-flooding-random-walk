@@ -189,3 +189,108 @@ def test_formatar_caches_ordena_pelos_nos():
     caches["n2"]["r1"] = "n1"
 
     assert formatar_caches(caches) == "n2: r1 -> n1, r19 -> n12\nn10: r1 -> n1"
+
+
+def test_gerar_cria_arquivo_que_a_cli_consegue_validar(tmp_path):
+    saida = tmp_path / "redes" / "toro.yaml"
+
+    codigo, texto = executar(
+        [
+            "gerar",
+            "--topologia",
+            "toro",
+            "--num_nos",
+            "100",
+            "--replicas",
+            "5",
+            "--semente",
+            "1",
+            "--saida",
+            str(saida),
+        ]
+    )
+
+    assert codigo == 0
+    assert "rede gerada: toro, 100 nós, 200 arestas, graus de 4 a 4" in texto
+    assert executar(["validar", "--rede", str(saida)]) == (
+        0,
+        "rede válida: 100 nós, 200 arestas",
+    )
+
+
+def test_gerar_aceita_parametros_da_topologia(tmp_path):
+    saida = tmp_path / "aleatoria.json"
+
+    codigo, texto = executar(
+        [
+            "gerar",
+            "--topologia",
+            "aleatoria",
+            "--num_nos",
+            "100",
+            "--replicas",
+            "5",
+            "--semente",
+            "1",
+            "--parametro",
+            "grau_medio=3",
+            "--saida",
+            str(saida),
+        ]
+    )
+
+    assert codigo == 0
+    assert "100 nós, 150 arestas" in texto
+    assert executar(["validar", "--rede", str(saida)])[0] == 0
+
+
+@pytest.mark.parametrize(
+    "extras",
+    [
+        ["--parametro", "grau_medio"],
+        ["--parametro", "grau_medio=abc"],
+        ["--parametro", "inexistente=3"],
+        ["--parametro", "grau_medio=500"],
+        ["--replicas", "0"],
+    ],
+)
+def test_gerar_com_parametros_invalidos_encerra_com_codigo_2(tmp_path, extras):
+    argumentos = [
+        "gerar",
+        "--topologia",
+        "aleatoria",
+        "--num_nos",
+        "100",
+        "--replicas",
+        "5",
+        "--saida",
+        str(tmp_path / "rede.yaml"),
+    ]
+    for indice in range(0, len(extras), 2):
+        if extras[indice] in argumentos:
+            argumentos[argumentos.index(extras[indice]) + 1] = extras[indice + 1]
+        else:
+            argumentos += extras[indice : indice + 2]
+
+    codigo, texto = executar(argumentos)
+
+    assert codigo == 2
+    assert texto.startswith("erro:")
+    assert not (tmp_path / "rede.yaml").exists()
+
+
+def test_gerar_com_topologia_desconhecida_e_recusado_pelo_parser(tmp_path):
+    with pytest.raises(SystemExit):
+        executar(
+            [
+                "gerar",
+                "--topologia",
+                "anel_magico",
+                "--num_nos",
+                "10",
+                "--replicas",
+                "1",
+                "--saida",
+                str(tmp_path / "rede.yaml"),
+            ]
+        )

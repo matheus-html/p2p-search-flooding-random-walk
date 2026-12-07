@@ -3,9 +3,12 @@ import random
 
 from p2p.busca import ALGORITMOS, executar_busca
 from p2p.cache import criar_caches
+from p2p.escritor import salvar_rede
+from p2p.geracao import gerar_rede
 from p2p.leitor import ErroDeLeitura, carregar_rede
 from p2p.rede import numero_do_no
-from p2p.validador import validar
+from p2p.topologias import TOPOLOGIAS
+from p2p.validador import RedeInvalida, validar
 
 AJUDA_INTERATIVA = (
     "comandos: buscar <node_id> <resource_id> <ttl> <algo> | caches | limpar | sair"
@@ -34,7 +37,62 @@ def criar_parser():
     )
     interativo.add_argument("--rede", required=True, help="arquivo YAML ou JSON")
     interativo.add_argument("--semente", type=int, help="semente do random walk")
+
+    geracao = subcomandos.add_parser("gerar", help="gera um arquivo de rede")
+    geracao.add_argument("--topologia", required=True, choices=sorted(TOPOLOGIAS))
+    geracao.add_argument("--num_nos", required=True, type=int)
+    geracao.add_argument("--replicas", required=True, type=int)
+    geracao.add_argument("--saida", required=True, help="arquivo .yaml ou .json")
+    geracao.add_argument("--semente", type=int)
+    geracao.add_argument("--num_recursos", type=int)
+    geracao.add_argument(
+        "--parametro",
+        action="append",
+        help="parâmetro da topologia no formato chave=valor (repetível)",
+    )
     return parser
+
+
+def _converter_numero(texto):
+    for tipo in (int, float):
+        try:
+            return tipo(texto)
+        except ValueError:
+            continue
+    raise ValueError(f"valor numérico inválido: {texto}")
+
+
+def interpretar_parametros(itens):
+    parametros = {}
+    for item in itens or []:
+        chave, separador, valor = item.partition("=")
+        if not separador or not chave:
+            raise ValueError(f"parâmetro inválido: {item} (use chave=valor)")
+        parametros[chave] = _converter_numero(valor)
+    return parametros
+
+
+def comando_gerar(argumentos, escrever):
+    try:
+        parametros = interpretar_parametros(argumentos.parametro)
+        rede = gerar_rede(
+            argumentos.topologia,
+            argumentos.num_nos,
+            argumentos.replicas,
+            argumentos.semente,
+            argumentos.num_recursos,
+            **parametros,
+        )
+    except (ValueError, TypeError, RedeInvalida) as erro:
+        escrever(f"erro: {erro}")
+        return 2
+    salvar_rede(rede, argumentos.saida)
+    escrever(
+        f"rede gerada: {argumentos.topologia}, {rede.num_nos} nós, "
+        f"{rede.num_arestas} arestas, graus de {rede.min_vizinhos} a {rede.max_vizinhos}"
+    )
+    escrever(f"arquivo: {argumentos.saida}")
+    return 0
 
 
 def carregar_rede_validada(caminho, escrever):
@@ -133,6 +191,8 @@ def sessao_interativa(rede, aleatorio, ler=input, escrever=print):
 
 def main(argv=None, escrever=print, ler=input):
     argumentos = criar_parser().parse_args(argv)
+    if argumentos.comando == "gerar":
+        return comando_gerar(argumentos, escrever)
     rede, codigo = carregar_rede_validada(argumentos.rede, escrever)
     if rede is None:
         return codigo
