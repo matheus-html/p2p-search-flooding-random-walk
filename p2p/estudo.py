@@ -64,7 +64,12 @@ def executar_estudo(escala, pasta, semente, escrever=print):
 
 def desenhar_estudo(pasta, escrever=print):
     pasta = Path(pasta)
-    dados, tabelas_img, figuras = pasta / "dados", pasta / "tabelas", pasta / "graficos"
+    dados = pasta / "dados"
+    tabelas_img, figuras = pasta / "tabelas" / "normais", pasta / "graficos" / "normais"
+    tabelas_informed, figuras_informed = (
+        pasta / "tabelas" / "informed",
+        pasta / "graficos" / "informed",
+    )
     topologias = carregar_csv(dados / "topologias.csv")
     distribuicao = carregar_csv(dados / "distribuicao.csv")
     amostras = amostras_das_linhas(carregar_csv(dados / "distribuicao_amostras.csv"))
@@ -115,10 +120,10 @@ def desenhar_estudo(pasta, escrever=print):
     graficos.tabela_em_imagem(
         "Versões informed: primeira e última janela da sessão",
         *tabelas.tabela_informed(informed),
-        tabelas_img / "informed.png",
+        tabelas_informed / "informed.png",
     )
-    graficos.grafico_informed(informed, figuras / "informed.png")
-    graficos.grafico_informed_resumo(informed, figuras / "informed_resumo.png")
+    graficos.grafico_informed(informed, figuras_informed / "informed.png")
+    graficos.grafico_informed_resumo(informed, figuras_informed / "informed_resumo.png")
     graficos.tabela_em_imagem(
         "Flooding por rodada em grafo regular: medido contra a fórmula dos slides",
         *tabelas.tabela_flooding_por_rodada(por_rodada),

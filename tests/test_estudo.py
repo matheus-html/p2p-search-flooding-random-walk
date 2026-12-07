@@ -15,24 +15,24 @@ ARQUIVOS_ESPERADOS = [
     "dados/informed.csv",
     "dados/teoria_flooding.csv",
     "dados/teoria_random_walk.csv",
-    "tabelas/topologias.png",
-    "tabelas/distribuicao.png",
-    "tabelas/tamanho.png",
-    "tabelas/replicacao.png",
-    "tabelas/informed.png",
-    "tabelas/teoria_flooding.png",
-    "tabelas/teoria_random_walk.png",
-    "graficos/topologias_flooding.png",
-    "graficos/topologias_random_walk.png",
-    "graficos/custo_por_topologia.png",
-    "graficos/cauda_por_topologia.png",
-    "graficos/distribuicao_boxplot.png",
-    "graficos/distribuicao_ecdf.png",
-    "graficos/tamanho.png",
-    "graficos/replicacao.png",
-    "graficos/informed.png",
-    "graficos/informed_resumo.png",
-    "graficos/teoria.png",
+    "tabelas/normais/topologias.png",
+    "tabelas/normais/distribuicao.png",
+    "tabelas/normais/tamanho.png",
+    "tabelas/normais/replicacao.png",
+    "tabelas/informed/informed.png",
+    "tabelas/normais/teoria_flooding.png",
+    "tabelas/normais/teoria_random_walk.png",
+    "graficos/normais/topologias_flooding.png",
+    "graficos/normais/topologias_random_walk.png",
+    "graficos/normais/custo_por_topologia.png",
+    "graficos/normais/cauda_por_topologia.png",
+    "graficos/normais/distribuicao_boxplot.png",
+    "graficos/normais/distribuicao_ecdf.png",
+    "graficos/normais/tamanho.png",
+    "graficos/normais/replicacao.png",
+    "graficos/informed/informed.png",
+    "graficos/informed/informed_resumo.png",
+    "graficos/normais/teoria.png",
 ]
 
 
@@ -50,8 +50,8 @@ def test_estudo_grava_dados_tabelas_e_graficos(pasta_do_estudo):
 
 
 def test_graficos_e_tabelas_sao_imagens_png(pasta_do_estudo):
-    caminhos = list((pasta_do_estudo / "graficos").glob("*.png"))
-    caminhos += list((pasta_do_estudo / "tabelas").glob("*.png"))
+    caminhos = list((pasta_do_estudo / "graficos").rglob("*.png"))
+    caminhos += list((pasta_do_estudo / "tabelas").rglob("*.png"))
     assert len(caminhos) == 11 + 7
     for caminho in caminhos:
         assert caminho.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
@@ -98,7 +98,7 @@ def test_comando_experimentos_roda_o_estudo(tmp_path, monkeypatch):
     )
 
     assert codigo == 0
-    assert (tmp_path / "graficos" / "teoria.png").exists()
+    assert (tmp_path / "graficos" / "normais" / "teoria.png").exists()
     assert saida[-1].startswith("tabelas e gráficos gravados em")
 
 
@@ -109,8 +109,8 @@ def test_graficos_redesenha_a_partir_dos_csv(pasta_do_estudo, tmp_path):
     shutil.copytree(pasta_do_estudo / "dados", copia / "dados")
 
     assert main(["graficos", "--pasta", str(copia)]) == 0
-    assert len(list((copia / "graficos").glob("*.png"))) == 11
-    assert len(list((copia / "tabelas").glob("*.png"))) == 7
+    assert len(list((copia / "graficos").rglob("*.png"))) == 11
+    assert len(list((copia / "tabelas").rglob("*.png"))) == 7
 
 
 def test_csv_volta_com_os_mesmos_tipos(pasta_do_estudo):
