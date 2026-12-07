@@ -4,9 +4,9 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.ticker import FuncFormatter, LogLocator, MaxNLocator
+from matplotlib.ticker import FuncFormatter, LogLocator
 
-from p2p.experimentos import NOMES_DO_SUBCONJUNTO, TOPOLOGIAS_DO_ESTUDO, menor_ttl_para
+from p2p.experimentos import TOPOLOGIAS_DO_ESTUDO, linha_do_custo
 from p2p.tabelas import ORDEM, ROTULOS
 
 SUPERFICIE = "#ffffff"
@@ -15,22 +15,22 @@ TEXTO_SECUNDARIO = "#666666"
 GRADE = "#e4e4e4"
 CABECALHO_DA_TABELA = "#e8eef8"
 FAIXA_DA_TABELA = "#f6f7f9"
-SERIES = ("#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17")
-MARCADORES = ("o", "s", "^", "D", "P", "X")
+# Cada algoritmo tem sempre a mesma cor: azul = flooding, laranja = random walk;
+# tom escuro = versão sem cache, tom claro = versão informed (com cache).
+COR_DO_ALGORITMO = {
+    "flooding": "#0072B2",
+    "informed_flooding": "#7DC3EE",
+    "random_walk": "#C2410C",
+    "informed_random_walk": "#F4A86A",
+}
 
-GRUPOS = (
-    ("aleatórias", ("aleatoria_g3", "aleatoria_g4", "aleatoria_g8")),
-    ("regulares", ("regular_d3", "regular_d4", "regular_d6")),
-    (
-        "estruturadas",
-        ("grade", "toro", "anel", "small_world", "quase_aleatoria"),
-    ),
-    (
-        "heterogêneas",
-        ("power_law", "super_peer_5", "super_peer_10", "comunidades", "geometrica"),
-    ),
-)
-NOMES_DOS_ALGORITMOS = {"flooding": "flooding", "random_walk": "random walk"}
+NOMES_DOS_ALGORITMOS = {
+    "flooding": "flooding",
+    "informed_flooding": "informed flooding",
+    "random_walk": "random walk",
+    "informed_random_walk": "informed random walk",
+}
+ALGORITMOS_NA_ORDEM = tuple(COR_DO_ALGORITMO)
 
 
 def _preparar_eixo(eixo):
@@ -55,10 +55,6 @@ def _eixo_logaritmico(eixo, nome):
     eixo_alvo.set_minor_locator(LogLocator(base=10, subs=(2, 5)))
     eixo_alvo.set_major_formatter(formatador)
     eixo_alvo.set_minor_formatter(formatador)
-
-
-def _eixo_inteiro(eixo, nome):
-    getattr(eixo, f"{nome}axis").set_major_locator(MaxNLocator(integer=True))
 
 
 def _nova_figura(linhas, colunas, largura, altura, **opcoes):
@@ -92,7 +88,7 @@ def _formatar_valor(valor, percentual=False):
     return f"{valor:,.0f}".replace(",", ".")
 
 
-def _barras_horizontais(eixo, rotulos, series, erros=None):
+def _barras_horizontais(eixo, rotulos, series, erros=None, inverter=True):
     quantidade = len(series)
     altura = 0.8 / quantidade
     for indice, (nome, valores, cor) in enumerate(series):
@@ -126,44 +122,10 @@ def _barras_horizontais(eixo, rotulos, series, erros=None):
             )
     eixo.set_yticks(range(len(rotulos)))
     eixo.set_yticklabels(rotulos, color=TEXTO, fontsize=8.5)
-    eixo.invert_yaxis()
+    if inverter:
+        eixo.invert_yaxis()
     eixo.grid(axis="y", visible=False)
     eixo.margins(x=0.12)
-
-
-def _barras_verticais(eixo, rotulos, series, percentual=False):
-    quantidade = len(series)
-    largura = 0.8 / quantidade
-    for indice, (nome, valores, cor) in enumerate(series):
-        posicoes = [
-            posicao + (indice - (quantidade - 1) / 2) * largura
-            for posicao in range(len(rotulos))
-        ]
-        presentes = [(p, v) for p, v in zip(posicoes, valores) if v is not None]
-        eixo.bar(
-            [p for p, _ in presentes],
-            [v for _, v in presentes],
-            width=largura * 0.9,
-            color=cor,
-            edgecolor=SUPERFICIE,
-            linewidth=1,
-            label=nome,
-        )
-        for posicao, valor in zip(posicoes, valores):
-            texto = "—" if valor is None else _formatar_valor(valor, percentual)
-            eixo.annotate(
-                texto,
-                (posicao, 0 if valor is None else valor),
-                xytext=(0, 3),
-                textcoords="offset points",
-                ha="center",
-                fontsize=6.5,
-                color=TEXTO,
-            )
-    eixo.set_xticks(range(len(rotulos)))
-    eixo.set_xticklabels(rotulos, color=TEXTO, fontsize=8.5)
-    eixo.grid(axis="x", visible=False)
-    eixo.margins(y=0.12)
 
 
 def _serie(linhas, **filtros):
@@ -180,7 +142,7 @@ def _nomes_presentes(linhas):
     return [config.nome for config in TOPOLOGIAS_DO_ESTUDO if config.nome in presentes]
 
 
-def tabela_em_imagem(titulo, cabecalho, registros, caminho):
+def tabela_em_imagem(titulo, cabecalho, registros, caminho, grupo=1):
     textos = [[str(celula) for celula in linha] for linha in registros]
     larguras = [
         max(len(str(cabecalho[coluna])), *(len(linha[coluna]) for linha in textos))
@@ -205,7 +167,9 @@ def tabela_em_imagem(titulo, cabecalho, registros, caminho):
             celula.set_facecolor(CABECALHO_DA_TABELA)
             celula.get_text().set_fontweight("bold")
         else:
-            celula.set_facecolor(FAIXA_DA_TABELA if linha % 2 == 0 else SUPERFICIE)
+            celula.set_facecolor(
+                FAIXA_DA_TABELA if ((linha - 1) // grupo) % 2 == 1 else SUPERFICIE
+            )
     eixo.set_title(titulo, color=TEXTO, fontsize=11, fontweight="bold", pad=10)
     caminho = Path(caminho)
     caminho.parent.mkdir(parents=True, exist_ok=True)
@@ -214,32 +178,50 @@ def tabela_em_imagem(titulo, cabecalho, registros, caminho):
 
 
 def grafico_topologias(linhas, algoritmo, caminho):
-    nome = NOMES_DOS_ALGORITMOS[algoritmo]
-    figura, eixos = _nova_figura(2, len(GRUPOS), 18, 7.5, sharex=True)
-    presentes = {linha["topologia"] for linha in linhas}
-    for coluna, (titulo, nomes) in enumerate(GRUPOS):
-        for posicao, topologia in enumerate(n for n in nomes if n in presentes):
-            serie = _serie(linhas, topologia=topologia, algoritmo=algoritmo)
-            estilo = {
-                "color": SERIES[posicao],
-                "marker": MARCADORES[posicao],
-                "markersize": 4.5,
-                "linewidth": 1.8,
-                "label": ROTULOS[topologia],
-            }
-            ttls = [linha["ttl"] for linha in serie]
-            eixos[0][coluna].plot(ttls, [l["sucesso"] for l in serie], **estilo)
-            eixos[1][coluna].plot(ttls, [l["mensagens_media"] for l in serie], **estilo)
-        eixos[0][coluna].set_title(titulo, fontsize=10)
-        eixos[0][coluna].set_ylim(-0.02, 1.02)
-        _eixo_logaritmico(eixos[1][coluna], "y")
-        eixos[1][coluna].set_xlabel("TTL")
-        _legenda(eixos[0][coluna], loc="lower right")
-        for linha in range(2):
-            _eixo_logaritmico(eixos[linha][coluna], "x")
-    eixos[0][0].set_ylabel("taxa de sucesso")
-    eixos[1][0].set_ylabel("mensagens por busca")
-    _salvar(figura, caminho, f"{nome}: sucesso e custo conforme o TTL, por topologia")
+    cor = COR_DO_ALGORITMO[algoritmo]
+    nomes = [n for n in _nomes_presentes(linhas)]
+    colunas = 4
+    quantidade_de_linhas = -(-len(nomes) // colunas)
+    figura, eixos = _nova_figura(quantidade_de_linhas, colunas, 16, 3.3 * quantidade_de_linhas)
+    for eixo, nome in zip(eixos.flat, nomes):
+        serie = _serie(linhas, topologia=nome, algoritmo=algoritmo)
+        eixo.plot(
+            [l["ttl"] for l in serie],
+            [l["sucesso"] for l in serie],
+            color=cor,
+            marker="o",
+            markersize=3.5,
+            linewidth=1.8,
+        )
+        eixo.axhline(0.95, color=TEXTO_SECUNDARIO, linestyle="--", linewidth=0.9)
+        escolhida = linha_do_custo(serie)
+        if escolhida is not None:
+            eixo.scatter(
+                [escolhida["ttl"]], [escolhida["sucesso"]], s=46, color=TEXTO, zorder=3
+            )
+            eixo.annotate(
+                f"TTL {escolhida['ttl']}: {_formatar_valor(escolhida['mensagens_media'])} msgs",
+                (escolhida["ttl"], escolhida["sucesso"]),
+                xytext=(6, -14),
+                textcoords="offset points",
+                fontsize=7.5,
+                color=TEXTO,
+            )
+        eixo.set_title(ROTULOS[nome], fontsize=9.5)
+        eixo.set_ylim(-0.02, 1.08)
+        eixo.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v * 100:.0f}%"))
+    for eixo in list(eixos.flat)[len(nomes):]:
+        eixo.set_visible(False)
+    for eixo in eixos[-1]:
+        eixo.set_xlabel("TTL")
+    for linha in eixos:
+        linha[0].set_ylabel("taxa de sucesso")
+    _salvar(
+        figura,
+        caminho,
+        f"{NOMES_DOS_ALGORITMOS[algoritmo]}: sucesso conforme o TTL "
+        "(ponto = menor TTL com sucesso ≥ 95%, linha tracejada = 95%)",
+    )
 
 
 def _linhas_do_algoritmo(linhas, algoritmo):
@@ -249,322 +231,140 @@ def _linhas_do_algoritmo(linhas, algoritmo):
     )
 
 
-def grafico_custo_por_topologia(linhas, caminho):
-    figura, eixos = _nova_figura(1, 1, 10, 8)
-    eixo = eixos[0][0]
+def _series_por_algoritmo(linhas, campo, campo_erro=None):
     series, erros = [], []
-    for indice, algoritmo in enumerate(("flooding", "random_walk")):
+    for algoritmo in ALGORITMOS_NA_ORDEM:
         selecionadas = _linhas_do_algoritmo(linhas, algoritmo)
         series.append(
             (
                 NOMES_DOS_ALGORITMOS[algoritmo],
-                [linha["mensagens_media"] for linha in selecionadas],
-                SERIES[indice],
+                [linha[campo] for linha in selecionadas],
+                COR_DO_ALGORITMO[algoritmo],
             )
         )
-        erros.append([linha["mensagens_ic95"] for linha in selecionadas])
-    rotulos = [ROTULOS[linha["topologia"]] for linha in _linhas_do_algoritmo(linhas, "flooding")]
+        if campo_erro:
+            erros.append([linha[campo_erro] for linha in selecionadas])
+    rotulos = [
+        ROTULOS[linha["topologia"]] for linha in _linhas_do_algoritmo(linhas, "flooding")
+    ]
+    return rotulos, series, erros
+
+
+def grafico_custo_por_topologia(linhas, caminho):
+    figura, eixos = _nova_figura(1, 1, 11, 15)
+    eixo = eixos[0][0]
+    rotulos, series, erros = _series_por_algoritmo(linhas, "mensagens_media", "mensagens_ic95")
     _barras_horizontais(eixo, rotulos, series, erros)
     eixo.set_xlabel("mensagens por busca (média ± IC95%)")
     _legenda(eixo, loc="lower right")
     _salvar(
         figura,
         caminho,
-        "Custo médio por busca no menor TTL com sucesso ≥ 95%",
+        "Mensagens por busca em cada topologia (TTL escolhido na varredura, com sucesso ≥ 95%)",
     )
 
 
 def grafico_cauda(linhas, caminho):
-    figura, eixos = _nova_figura(1, 2, 16, 8, sharey=True)
-    campos = (
-        ("mediana", "mensagens_mediana"),
-        ("p95", "mensagens_p95"),
-        ("p99", "mensagens_p99"),
-    )
-    for coluna, algoritmo in enumerate(("flooding", "random_walk")):
+    figura, eixos = _nova_figura(1, 2, 18, 15, sharey=True)
+    for coluna, (titulo, campo) in enumerate(
+        (("p95: 5% das buscas custam mais que isso", "mensagens_p95"),
+         ("p99: 1% das buscas custam mais que isso", "mensagens_p99"))
+    ):
         eixo = eixos[0][coluna]
-        selecionadas = _linhas_do_algoritmo(linhas, algoritmo)
-        series = [
-            (nome, [linha[campo] for linha in selecionadas], SERIES[indice])
-            for indice, (nome, campo) in enumerate(campos)
-        ]
-        rotulos = [ROTULOS[linha["topologia"]] for linha in selecionadas]
-        _barras_horizontais(eixo, rotulos, series)
-        eixo.set_title(NOMES_DOS_ALGORITMOS[algoritmo], fontsize=10)
+        rotulos, series, _ = _series_por_algoritmo(linhas, campo)
+        _barras_horizontais(eixo, rotulos, series, inverter=coluna == 0)
+        eixo.set_title(titulo, fontsize=10)
         eixo.set_xlabel("mensagens por busca")
-        _legenda(eixo, loc="lower right")
-    _salvar(figura, caminho, "Cauda do custo por busca: mediana, p95 e p99")
+    _legenda(eixos[0][1], loc="lower right")
+    _salvar(figura, caminho, "Buscas mais caras: percentis 95 e 99 do custo")
 
 
-def grafico_boxplot(amostras, caminho):
-    figura, eixos = _nova_figura(1, 2, 16, 8, sharey=True)
-    nomes = [config.nome for config in TOPOLOGIAS_DO_ESTUDO]
-    for coluna, algoritmo in enumerate(("flooding", "random_walk")):
-        eixo = eixos[0][coluna]
-        caixas = eixo.boxplot(
-            [amostras[(nome, algoritmo)] for nome in nomes],
-            orientation="horizontal",
-            whis=(5, 95),
-            showfliers=False,
-            showmeans=True,
-            patch_artist=True,
-            tick_labels=[ROTULOS[nome] for nome in nomes],
-            meanprops={
-                "marker": "D",
-                "markerfacecolor": SUPERFICIE,
-                "markeredgecolor": TEXTO,
-                "markersize": 4,
-            },
-            medianprops={"color": TEXTO, "linewidth": 1.4},
-            whiskerprops={"color": TEXTO_SECUNDARIO},
-            capprops={"color": TEXTO_SECUNDARIO},
-        )
-        for caixa in caixas["boxes"]:
-            caixa.set_facecolor(SERIES[coluna])
-            caixa.set_edgecolor(SUPERFICIE)
-        _eixo_logaritmico(eixo, "x")
-        eixo.invert_yaxis()
-        eixo.set_title(NOMES_DOS_ALGORITMOS[algoritmo], fontsize=10)
-        eixo.set_xlabel("mensagens por busca (caixa: quartis; barras: p5–p95; ◇ média)")
-        eixo.tick_params(axis="y", labelcolor=TEXTO, labelsize=8.5)
-    _salvar(figura, caminho, "Distribuição do custo por busca em cada topologia")
-
-
-def _ecdf(valores):
-    ordenados = sorted(valores)
-    total = len(ordenados)
-    return ordenados, [(posicao + 1) / total for posicao in range(total)]
-
-
-def grafico_ecdf(amostras, caminho):
-    nomes = [nome for nome in NOMES_DO_SUBCONJUNTO]
-    figura, eixos = _nova_figura(1, len(nomes), 4.4 * len(nomes), 4.6, sharey=True)
+def grafico_por_topologia(linhas, variavel, rotulo_x, caminho, titulo):
+    nomes = _nomes_presentes(linhas)
+    figura, eixos = _nova_figura(1, len(nomes), 4.4 * len(nomes), 4.8, sharey=True)
     for coluna, nome in enumerate(nomes):
         eixo = eixos[0][coluna]
-        for indice, algoritmo in enumerate(("flooding", "random_walk")):
-            x, y = _ecdf(amostras[(nome, algoritmo)])
-            eixo.step(
-                x,
-                y,
-                where="post",
-                color=SERIES[indice],
-                linewidth=1.8,
-                label=NOMES_DOS_ALGORITMOS[algoritmo],
-            )
-        _eixo_logaritmico(eixo, "x")
-        eixo.set_title(ROTULOS[nome], fontsize=10)
-        eixo.set_xlabel("mensagens por busca")
-        eixo.set_ylim(0, 1.02)
-        _legenda(eixo, loc="lower right")
-    eixos[0][0].set_ylabel("fração das buscas com custo ≤ x")
-    _salvar(figura, caminho, "Distribuição acumulada do custo por busca")
-
-
-def grafico_variacao(linhas, variavel, rotulo_x, caminho, titulo):
-    figura, eixos = _nova_figura(1, 2, 13, 5.2)
-    nomes = _nomes_presentes(linhas)
-    for coluna, algoritmo in enumerate(("flooding", "random_walk")):
-        eixo = eixos[0][coluna]
-        for posicao, topologia in enumerate(nomes):
-            valores = sorted({l[variavel] for l in linhas if l["topologia"] == topologia})
+        for algoritmo in ALGORITMOS_NA_ORDEM:
             pontos = []
-            for valor in valores:
-                serie = [
-                    l
-                    for l in linhas
-                    if l["topologia"] == topologia
-                    and l[variavel] == valor
-                    and l["algoritmo"] == algoritmo
-                ]
-                escolhida = menor_ttl_para(serie)
+            for valor in sorted({l[variavel] for l in linhas if l["topologia"] == nome}):
+                serie = _serie(
+                    linhas, topologia=nome, algoritmo=algoritmo, **{variavel: valor}
+                )
+                escolhida = linha_do_custo(serie)
                 if escolhida is not None:
                     pontos.append((valor, escolhida["mensagens_media"]))
-            if not pontos:
-                continue
-            eixo.plot(
-                [p[0] for p in pontos],
-                [p[1] for p in pontos],
-                color=SERIES[posicao],
-                marker=MARCADORES[posicao],
-                markersize=6,
-                linewidth=1.8,
-                label=ROTULOS[topologia],
-            )
+            if pontos:
+                eixo.plot(
+                    [p[0] for p in pontos],
+                    [p[1] for p in pontos],
+                    color=COR_DO_ALGORITMO[algoritmo],
+                    marker="o" if "informed" not in algoritmo else "s",
+                    markersize=4.5,
+                    linewidth=1.8,
+                    label=NOMES_DOS_ALGORITMOS[algoritmo],
+                )
         _eixo_logaritmico(eixo, "x")
-        _eixo_logaritmico(eixo, "y")
+        eixo.set_title(ROTULOS[nome], fontsize=10)
         eixo.set_xlabel(rotulo_x)
-        eixo.set_title(NOMES_DOS_ALGORITMOS[algoritmo], fontsize=10)
-        _legenda(eixo, loc="best")
-    eixos[0][0].set_ylabel("mensagens por busca (sucesso ≥ 95%)")
+        eixo.set_ylim(bottom=0)
+    eixos[0][0].set_ylabel("mensagens por busca (TTL com sucesso ≥ 95%)")
+    _legenda(eixos[0][0], loc="upper left")
     _salvar(figura, caminho, titulo)
-
-
-def grafico_replicacao(linhas, caminho):
-    nomes = _nomes_presentes(linhas)
-    replicas = sorted({linha["replicas"] for linha in linhas})
-    figura, eixos = _nova_figura(1, 2, 14, 5.4)
-    for coluna, algoritmo in enumerate(("flooding", "random_walk")):
-        series = []
-        for indice, quantidade in enumerate(replicas):
-            valores = []
-            for nome in nomes:
-                serie = [
-                    l
-                    for l in linhas
-                    if l["topologia"] == nome
-                    and l["replicas"] == quantidade
-                    and l["algoritmo"] == algoritmo
-                ]
-                escolhida = menor_ttl_para(serie)
-                valores.append(None if escolhida is None else escolhida["mensagens_media"])
-            series.append((f"{quantidade} réplica(s)", valores, SERIES[indice]))
-        eixo = eixos[0][coluna]
-        _barras_verticais(eixo, [ROTULOS[nome] for nome in nomes], series)
-        eixo.set_title(NOMES_DOS_ALGORITMOS[algoritmo], fontsize=10)
-        _legenda(eixo, loc="upper right")
-    eixos[0][0].set_ylabel("mensagens por busca (sucesso ≥ 95%)")
-    _salvar(figura, caminho, "Efeito da replicação dos recursos (— = não atinge 95%)")
 
 
 def grafico_informed(linhas, caminho):
     nomes = _nomes_presentes(linhas)
-    figura, eixos = _nova_figura(2, len(nomes), 4.2 * len(nomes), 7, sharex=True)
-    for coluna, topologia in enumerate(nomes):
-        for linha_do_grafico, base in enumerate(("flooding", "random_walk")):
-            eixo = eixos[linha_do_grafico][coluna]
-            for indice, algoritmo in enumerate((base, f"informed_{base}")):
-                serie = sorted(
-                    [
-                        l
-                        for l in linhas
-                        if l["topologia"] == topologia and l["algoritmo"] == algoritmo
-                    ],
-                    key=lambda l: l["janela"],
-                )
-                eixo.plot(
-                    [l["janela"] for l in serie],
-                    [l["mensagens_media"] for l in serie],
-                    color=SERIES[indice],
-                    marker=MARCADORES[indice],
-                    markersize=5,
-                    linewidth=1.8,
-                    label=algoritmo,
-                )
-            eixo.set_ylim(bottom=0)
-            _eixo_inteiro(eixo, "x")
-            _legenda(eixo, loc="best")
-            if linha_do_grafico == 0:
-                eixo.set_title(ROTULOS[topologia], fontsize=10)
-            if coluna == 0:
-                eixo.set_ylabel(f"{NOMES_DOS_ALGORITMOS[base]}: mensagens por busca")
-        eixos[1][coluna].set_xlabel("janela de buscas da sessão")
-    _salvar(figura, caminho, "Versões informed: custo ao longo de uma sessão (popularidade Zipf)")
-
-
-def grafico_informed_resumo(linhas, caminho):
-    nomes = _nomes_presentes(linhas)
     ultima = max(linha["janela"] for linha in linhas)
-    figura, eixos = _nova_figura(2, 2, 14, 8)
-    metricas = (("mensagens_media", "mensagens por busca"), ("sucesso", "taxa de sucesso"))
+    figura, eixos = _nova_figura(1, 2, 14, 5.6, sharey=False)
+    largura = 0.26
     for coluna, base in enumerate(("flooding", "random_walk")):
-        for linha_do_grafico, (campo, rotulo_y) in enumerate(metricas):
-            cego, frio, quente = [], [], []
-            for nome in nomes:
-                por_janela = {
-                    algoritmo: {
-                        l["janela"]: l[campo]
-                        for l in linhas
-                        if l["topologia"] == nome and l["algoritmo"] == algoritmo
-                    }
-                    for algoritmo in (base, f"informed_{base}")
+        eixo = eixos[0][coluna]
+        informado = f"informed_{base}"
+        sem_cache, frio, quente = [], [], []
+        for nome in nomes:
+            por_janela = {
+                algoritmo: {
+                    l["janela"]: l["mensagens_media"]
+                    for l in linhas
+                    if l["topologia"] == nome and l["algoritmo"] == algoritmo
                 }
-                cego.append(sum(por_janela[base].values()) / len(por_janela[base]))
-                frio.append(por_janela[f"informed_{base}"][1])
-                quente.append(por_janela[f"informed_{base}"][ultima])
-            eixo = eixos[linha_do_grafico][coluna]
-            _barras_verticais(
-                eixo,
-                [ROTULOS[nome] for nome in nomes],
-                [
-                    ("cego (média da sessão)", cego, SERIES[0]),
-                    ("informed: 1ª janela (cache frio)", frio, SERIES[1]),
-                    ("informed: última janela (cache aquecido)", quente, SERIES[2]),
-                ],
-                percentual=campo == "sucesso",
+                for algoritmo in (base, informado)
+            }
+            sem_cache.append(sum(por_janela[base].values()) / len(por_janela[base]))
+            frio.append(por_janela[informado][1])
+            quente.append(por_janela[informado][ultima])
+        grupos = (
+            ("sem cache (média da sessão)", sem_cache, COR_DO_ALGORITMO[base], None),
+            ("informed: cache vazio (1ª janela)", frio, COR_DO_ALGORITMO[informado], "///"),
+            ("informed: cache aquecido (última janela)", quente, COR_DO_ALGORITMO[informado], None),
+        )
+        for indice, (nome_do_grupo, valores, cor, hachura) in enumerate(grupos):
+            posicoes = [p + (indice - 1) * largura for p in range(len(nomes))]
+            eixo.bar(
+                posicoes,
+                valores,
+                width=largura * 0.92,
+                color=cor,
+                hatch=hachura,
+                edgecolor=TEXTO_SECUNDARIO if hachura else SUPERFICIE,
+                linewidth=0.6,
+                label=nome_do_grupo,
             )
-            eixo.set_ylabel(rotulo_y)
-            if campo == "sucesso":
-                eixo.set_ylim(0, 1.15)
-            if linha_do_grafico == 0:
-                eixo.set_title(NOMES_DOS_ALGORITMOS[base], fontsize=10)
-            eixo.margins(y=0.2)
-    figura.legend(
-        *eixos[0][0].get_legend_handles_labels(),
-        loc="lower center",
-        ncol=3,
-        frameon=False,
-        fontsize=8.5,
-    )
-    figura.subplots_adjust(bottom=0.1)
-    _salvar(figura, caminho, "Informed: cache frio contra cache aquecido", rect=(0, 0.05, 1, 0.95))
-
-
-def grafico_teoria(linhas_flooding, linhas_random_walk, caminho):
-    figura, eixos = _nova_figura(1, 2, 12, 5)
-    eixo = eixos[0][0]
-    graus = sorted({linha["grau"] for linha in linhas_flooding})
-    for posicao, grau in enumerate(graus):
-        serie = [linha for linha in linhas_flooding if linha["grau"] == grau]
-        rodadas = [linha["rodada"] for linha in serie]
-        eixo.plot(
-            rodadas,
-            [linha["previsto"] for linha in serie],
-            color=SERIES[posicao],
-            linestyle="--",
-            linewidth=1.2,
-        )
-        eixo.plot(
-            rodadas,
-            [linha["medido"] for linha in serie],
-            color=SERIES[posicao],
-            marker=MARCADORES[posicao],
-            linestyle="none",
-            markersize=6,
-            label=f"d = {grau}",
-        )
-    eixo.plot([], [], color=TEXTO_SECUNDARIO, linestyle="--", label="previsto: d(d−1)^(k−1)")
-    _eixo_logaritmico(eixo, "y")
-    _eixo_inteiro(eixo, "x")
-    eixo.set_xlabel("rodada k")
-    eixo.set_ylabel("mensagens de consulta na rodada")
-    eixo.set_title("flooding em grafo regular: medido × fórmula dos slides", fontsize=10)
-    _legenda(eixo, loc="upper left")
-
-    eixo = eixos[0][1]
-    graus = [linha["grau"] for linha in linhas_random_walk]
-    eixo.axhline(1, color=TEXTO_SECUNDARIO, linestyle="--", linewidth=1.2, label="N/r (ingênuo)")
-    eixo.plot(
-        graus,
-        [linha["fator_previsto"] for linha in linhas_random_walk],
-        color=SERIES[1],
-        marker=MARCADORES[1],
-        linewidth=1.8,
-        markersize=7,
-        label="(d−1)/(d−2)",
-    )
-    eixo.plot(
-        graus,
-        [linha["razao_medida"] for linha in linhas_random_walk],
-        color=SERIES[0],
-        marker=MARCADORES[0],
-        linestyle="none",
-        markersize=7,
-        label="medido",
-    )
-    eixo.set_ylim(0.9, max(linha["fator_previsto"] for linha in linhas_random_walk) * 1.1)
-    _eixo_inteiro(eixo, "x")
-    eixo.set_xlabel("grau d")
-    eixo.set_ylabel("passos médios até achar ÷ (N/r)")
-    eixo.set_title("random walk em grafo regular: passos até o recurso", fontsize=10)
-    _legenda(eixo, loc="upper right")
-    _salvar(figura, caminho, "Conferência com a teoria")
+            for posicao, valor in zip(posicoes, valores):
+                eixo.annotate(
+                    _formatar_valor(valor),
+                    (posicao, valor),
+                    xytext=(0, 3),
+                    textcoords="offset points",
+                    ha="center",
+                    fontsize=7,
+                    color=TEXTO,
+                )
+        eixo.set_xticks(range(len(nomes)))
+        eixo.set_xticklabels([ROTULOS[n] for n in nomes], color=TEXTO, fontsize=9)
+        eixo.grid(axis="x", visible=False)
+        eixo.margins(y=0.38)
+        eixo.set_title(NOMES_DOS_ALGORITMOS[base], fontsize=10)
+        eixo.set_ylabel("mensagens por busca")
+        _legenda(eixo, loc="upper right")
+    _salvar(figura, caminho, "Versões informed: cache vazio contra cache aquecido")

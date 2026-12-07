@@ -52,6 +52,12 @@ TOPOLOGIAS_DO_ESTUDO = (
 
 NOMES_DO_SUBCONJUNTO = ("aleatoria_g4", "power_law", "small_world", "toro")
 ALGORITMOS_CEGOS = ("flooding", "random_walk")
+ALGORITMOS_DO_ESTUDO = (
+    "flooding",
+    "informed_flooding",
+    "random_walk",
+    "informed_random_walk",
+)
 
 
 def topologias_por_nome(nomes):
@@ -74,12 +80,6 @@ class Escala:
     sessao: int
     janelas: int
     expoente_zipf: float
-    ttl_flooding_informed: int
-    ttl_random_walk_informed: int
-    num_nos_teoria: int
-    rodadas_teoria: int
-    origens_teoria: int
-    caminhadas_teoria: int
 
 
 ESCALAS = {
@@ -97,12 +97,6 @@ ESCALAS = {
         sessao=100,
         janelas=4,
         expoente_zipf=1.2,
-        ttl_flooding_informed=4,
-        ttl_random_walk_informed=100,
-        num_nos_teoria=500,
-        rodadas_teoria=4,
-        origens_teoria=10,
-        caminhadas_teoria=200,
     ),
     "completo": Escala(
         nome="completo",
@@ -118,12 +112,6 @@ ESCALAS = {
         sessao=1000,
         janelas=10,
         expoente_zipf=1.2,
-        ttl_flooding_informed=6,
-        ttl_random_walk_informed=400,
-        num_nos_teoria=5000,
-        rodadas_teoria=6,
-        origens_teoria=30,
-        caminhadas_teoria=2000,
     ),
     "extenso": Escala(
         nome="extenso",
@@ -139,12 +127,6 @@ ESCALAS = {
         sessao=2000,
         janelas=10,
         expoente_zipf=1.2,
-        ttl_flooding_informed=6,
-        ttl_random_walk_informed=400,
-        num_nos_teoria=10000,
-        rodadas_teoria=6,
-        origens_teoria=50,
-        caminhadas_teoria=5000,
     ),
 }
 
@@ -284,6 +266,17 @@ def menor_ttl_para(linhas, alvo=ALVO_DE_SUCESSO):
     return min(candidatas, key=lambda linha: linha["ttl"]) if candidatas else None
 
 
+def linha_do_custo(linhas_do_algoritmo, alvo=ALVO_DE_SUCESSO):
+    """Linha usada nas comparações: nas versões sem cache, a do menor TTL com
+    sucesso >= alvo; nas versões informed, a única linha medida (no TTL da
+    versão sem cache correspondente)."""
+    if not linhas_do_algoritmo:
+        return None
+    if linhas_do_algoritmo[0]["algoritmo"].startswith("informed_"):
+        return linhas_do_algoritmo[0]
+    return menor_ttl_para(linhas_do_algoritmo, alvo)
+
+
 def diametro(rede):
     maior = 0
     for origem in rede.nos:
@@ -379,8 +372,15 @@ def _experimento_sobre_subconjunto(semente, casos, quantidade_consultas, quantid
             }
             for algoritmo in ALGORITMOS_CEGOS:
                 contexto = f"{nome}|{config.nome}|{num_nos}|{replicas}"
-                for linha in varrer_ttl_em_redes(pares, algoritmo, semente, contexto):
-                    linhas.append({**base, **linha})
+                serie = varrer_ttl_em_redes(pares, algoritmo, semente, contexto)
+                linhas.extend({**base, **linha} for linha in serie)
+                escolhida = menor_ttl_para(serie)
+                ttl = escolhida["ttl"] if escolhida else max(l["ttl"] for l in serie)
+                informado = f"informed_{algoritmo}"
+                medicoes = avaliar_em_redes(pares, informado, ttl, semente, contexto)
+                linhas.append(
+                    {**base, "algoritmo": informado, "ttl": ttl, **resumir(medicoes)}
+                )
     return linhas
 
 
@@ -400,68 +400,69 @@ def experimento_replicacao(escala, semente):
 
 def experimento_distribuicao(escala, semente, linhas_topologias):
     linhas = []
-    amostras = {}
     for config in TOPOLOGIAS_DO_ESTUDO:
         redes = [
             rede_do_estudo(config, escala.num_nos, escala.replicas, semente, realizacao)
             for realizacao in range(escala.realizacoes)
         ]
-        for algoritmo in ALGORITMOS_CEGOS:
+        for base in ALGORITMOS_CEGOS:
             serie = [
                 linha
                 for linha in linhas_topologias
-                if linha["topologia"] == config.nome and linha["algoritmo"] == algoritmo
+                if linha["topologia"] == config.nome and linha["algoritmo"] == base
             ]
             escolhida = menor_ttl_para(serie)
             ttl = escolhida["ttl"] if escolhida else max(l["ttl"] for l in serie)
-            medicoes = []
-            for realizacao, rede in enumerate(redes):
-                consultas = gerar_consultas(
-                    rede,
-                    escala.consultas_por_realizacao,
-                    aleatorio_de(semente, "dist-consultas", config.nome, realizacao),
-                )
-                medicoes.extend(
-                    avaliar(
+            for algoritmo in (base, f"informed_{base}"):
+                medicoes = []
+                for realizacao, rede in enumerate(redes):
+                    consultas = gerar_consultas(
                         rede,
-                        algoritmo,
-                        ttl,
-                        consultas,
-                        aleatorio_de(semente, "dist", config.nome, algoritmo, realizacao),
+                        escala.consultas_por_realizacao,
+                        aleatorio_de(semente, "dist-consultas", config.nome, realizacao),
                     )
+                    medicoes.extend(
+                        avaliar(
+                            rede,
+                            algoritmo,
+                            ttl,
+                            consultas,
+                            aleatorio_de(semente, "dist", config.nome, algoritmo, realizacao),
+                        )
+                    )
+                resumo = resumir(medicoes)
+                linhas.append(
+                    {
+                        "topologia": config.nome,
+                        "rotulo": config.rotulo,
+                        "algoritmo": algoritmo,
+                        "ttl": ttl,
+                        "atingiu_alvo": resumo["sucesso"] >= ALVO_DE_SUCESSO,
+                        "realizacoes": escala.realizacoes,
+                        **resumo,
+                    }
                 )
-            amostras[(config.nome, algoritmo)] = [m.mensagens for m in medicoes]
-            resumo = resumir(medicoes)
-            linhas.append(
-                {
-                    "topologia": config.nome,
-                    "rotulo": config.rotulo,
-                    "algoritmo": algoritmo,
-                    "ttl": ttl,
-                    "atingiu_alvo": resumo["sucesso"] >= ALVO_DE_SUCESSO,
-                    "realizacoes": escala.realizacoes,
-                    **resumo,
-                }
-            )
-    return linhas, amostras
+    return linhas
 
 
-def linhas_das_amostras(amostras):
-    return [
-        {"topologia": topologia, "algoritmo": algoritmo, "mensagens": mensagens}
-        for (topologia, algoritmo), valores in amostras.items()
-        for mensagens in valores
+def _ttl_da_varredura(linhas_topologias, topologia, algoritmo):
+    serie = [
+        linha
+        for linha in linhas_topologias
+        if linha["topologia"] == topologia and linha["algoritmo"] == algoritmo
     ]
+    escolhida = menor_ttl_para(serie)
+    return escolhida["ttl"] if escolhida else max(linha["ttl"] for linha in serie)
 
 
-def experimento_informed(escala, semente):
+def experimento_informed(escala, semente, linhas_topologias):
     linhas = []
     tamanho_janela = escala.sessao // escala.janelas
-    ttls = {
-        "flooding": escala.ttl_flooding_informed,
-        "random_walk": escala.ttl_random_walk_informed,
-    }
     for config in topologias_por_nome(NOMES_DO_SUBCONJUNTO):
+        ttls = {
+            base: _ttl_da_varredura(linhas_topologias, config.nome, base)
+            for base in ALGORITMOS_CEGOS
+        }
         rede = rede_do_estudo(config, escala.num_nos, escala.replicas, semente)
         consultas = gerar_consultas(
             rede,
@@ -519,12 +520,3 @@ def carregar_csv(caminho):
             {chave: _converter(valor) for chave, valor in linha.items()}
             for linha in csv.DictReader(arquivo)
         ]
-
-
-def amostras_das_linhas(linhas):
-    amostras = {}
-    for linha in linhas:
-        amostras.setdefault((linha["topologia"], linha["algoritmo"]), []).append(
-            linha["mensagens"]
-        )
-    return amostras

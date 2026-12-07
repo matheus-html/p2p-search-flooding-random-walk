@@ -16,7 +16,7 @@ from p2p.experimentos import (
     experimento_tamanho,
     experimento_topologias,
     experimento_distribuicao,
-    linhas_das_amostras,
+    ALGORITMOS_DO_ESTUDO,
     menor_ttl_para,
     percentil,
     proximo_ttl,
@@ -183,6 +183,10 @@ def test_experimentos_de_tamanho_e_replicacao_cobrem_o_subconjunto():
 
     assert {linha["num_nos"] for linha in tamanho} == {60, 100}
     assert {linha["replicas"] for linha in tamanho} == {1}
+    assert {linha["algoritmo"] for linha in tamanho} == set(ALGORITMOS_DO_ESTUDO)
+    assert {linha["algoritmo"] for linha in replicacao} == set(ALGORITMOS_DO_ESTUDO)
+    informadas = [l for l in tamanho if l["algoritmo"].startswith("informed_")]
+    assert len(informadas) == 4 * 2 * 2
     assert {linha["replicas"] for linha in replicacao} == {1, 3}
     assert len({linha["topologia"] for linha in tamanho}) == 4
     assert len({linha["topologia"] for linha in replicacao}) == 4
@@ -191,23 +195,26 @@ def test_experimentos_de_tamanho_e_replicacao_cobrem_o_subconjunto():
 def test_experimento_distribuicao_junta_realizacoes_no_ttl_escolhido():
     escala = escala_minima()
     topologias = experimento_topologias(escala, 1)
-    linhas, amostras = experimento_distribuicao(escala, 1, topologias)
+    linhas = experimento_distribuicao(escala, 1, topologias)
 
-    assert len(linhas) == 16 * 2
-    assert set(amostras) == {(c.nome, a) for c in TOPOLOGIAS_DO_ESTUDO for a in ("flooding", "random_walk")}
+    assert len(linhas) == 16 * 4
+    assert {(l["topologia"], l["algoritmo"]) for l in linhas} == {
+        (c.nome, a) for c in TOPOLOGIAS_DO_ESTUDO for a in ALGORITMOS_DO_ESTUDO
+    }
     for linha in linhas:
-        valores = amostras[(linha["topologia"], linha["algoritmo"])]
-        assert len(valores) == escala.realizacoes * escala.consultas_por_realizacao
-        assert linha["buscas"] == len(valores)
+        assert linha["buscas"] == escala.realizacoes * escala.consultas_por_realizacao
         assert linha["mensagens_mediana"] <= linha["mensagens_p95"] <= linha["mensagens_p99"] <= linha["mensagens_max"]
-    planas = linhas_das_amostras(amostras)
-    assert len(planas) == sum(len(v) for v in amostras.values())
-    assert {"topologia", "algoritmo", "mensagens"} == set(planas[0])
+    por_topologia = {}
+    for linha in linhas:
+        por_topologia.setdefault(linha["topologia"], {})[linha["algoritmo"]] = linha
+    for algoritmos in por_topologia.values():
+        assert algoritmos["informed_flooding"]["ttl"] == algoritmos["flooding"]["ttl"]
+        assert algoritmos["informed_random_walk"]["ttl"] == algoritmos["random_walk"]["ttl"]
 
 
 def test_experimento_informed_gera_janelas_para_os_quatro_algoritmos():
     escala = escala_minima()
-    linhas = experimento_informed(escala, 1)
+    linhas = experimento_informed(escala, 1, experimento_topologias(escala, 1))
 
     assert len(linhas) == 4 * 2 * 2 * 4
     assert {linha["algoritmo"] for linha in linhas} == {

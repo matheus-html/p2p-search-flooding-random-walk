@@ -9,30 +9,21 @@ from tests.auxiliares import escala_minima
 ARQUIVOS_ESPERADOS = [
     "dados/topologias.csv",
     "dados/distribuicao.csv",
-    "dados/distribuicao_amostras.csv",
     "dados/tamanho.csv",
     "dados/replicacao.csv",
     "dados/informed.csv",
-    "dados/teoria_flooding.csv",
-    "dados/teoria_random_walk.csv",
     "tabelas/normais/topologias.png",
     "tabelas/normais/distribuicao.png",
     "tabelas/normais/tamanho.png",
     "tabelas/normais/replicacao.png",
     "tabelas/informed/informed.png",
-    "tabelas/normais/teoria_flooding.png",
-    "tabelas/normais/teoria_random_walk.png",
     "graficos/normais/topologias_flooding.png",
     "graficos/normais/topologias_random_walk.png",
     "graficos/normais/custo_por_topologia.png",
     "graficos/normais/cauda_por_topologia.png",
-    "graficos/normais/distribuicao_boxplot.png",
-    "graficos/normais/distribuicao_ecdf.png",
     "graficos/normais/tamanho.png",
     "graficos/normais/replicacao.png",
     "graficos/informed/informed.png",
-    "graficos/informed/informed_resumo.png",
-    "graficos/normais/teoria.png",
 ]
 
 
@@ -52,7 +43,7 @@ def test_estudo_grava_dados_tabelas_e_graficos(pasta_do_estudo):
 def test_graficos_e_tabelas_sao_imagens_png(pasta_do_estudo):
     caminhos = list((pasta_do_estudo / "graficos").rglob("*.png"))
     caminhos += list((pasta_do_estudo / "tabelas").rglob("*.png"))
-    assert len(caminhos) == 11 + 7
+    assert len(caminhos) == 7 + 5
     for caminho in caminhos:
         assert caminho.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
 
@@ -78,8 +69,14 @@ def test_tabelas_de_dados_tem_uma_linha_por_topologia_e_por_algoritmo(pasta_do_e
     assert any(r[0] == "toro" or "toro" in r[0].lower() for r in registros)
 
     cabecalho, registros = tabela_distribuicao(ler("distribuicao.csv"))
-    assert cabecalho[-3:] == ["p95", "p99", "máximo"]
-    assert len(registros) == 32
+    assert cabecalho[-2:] == ["p95", "p99"]
+    assert len(registros) == 16 * 4
+    assert [r[1] for r in registros[:4]] == [
+        "flooding",
+        "informed flooding",
+        "random walk",
+        "informed random walk",
+    ]
 
 
 def test_formatacao_de_numeros():
@@ -98,7 +95,7 @@ def test_comando_experimentos_roda_o_estudo(tmp_path, monkeypatch):
     )
 
     assert codigo == 0
-    assert (tmp_path / "graficos" / "normais" / "teoria.png").exists()
+    assert (tmp_path / "graficos" / "normais" / "custo_por_topologia.png").exists()
     assert saida[-1].startswith("tabelas e gráficos gravados em")
 
 
@@ -109,12 +106,12 @@ def test_graficos_redesenha_a_partir_dos_csv(pasta_do_estudo, tmp_path):
     shutil.copytree(pasta_do_estudo / "dados", copia / "dados")
 
     assert main(["graficos", "--pasta", str(copia)]) == 0
-    assert len(list((copia / "graficos").rglob("*.png"))) == 11
-    assert len(list((copia / "tabelas").rglob("*.png"))) == 7
+    assert len(list((copia / "graficos").rglob("*.png"))) == 7
+    assert len(list((copia / "tabelas").rglob("*.png"))) == 5
 
 
 def test_csv_volta_com_os_mesmos_tipos(pasta_do_estudo):
-    from p2p.experimentos import amostras_das_linhas, carregar_csv
+    from p2p.experimentos import carregar_csv
 
     linhas = carregar_csv(pasta_do_estudo / "dados" / "distribuicao.csv")
     assert isinstance(linhas[0]["ttl"], int)
@@ -122,7 +119,4 @@ def test_csv_volta_com_os_mesmos_tipos(pasta_do_estudo):
     assert isinstance(linhas[0]["atingiu_alvo"], bool)
     assert all(linha["atingiu_alvo"] == (linha["sucesso"] >= 0.95) for linha in linhas)
 
-    amostras = amostras_das_linhas(
-        carregar_csv(pasta_do_estudo / "dados" / "distribuicao_amostras.csv")
-    )
-    assert len(amostras) == 32
+    assert len(linhas) == 16 * 4

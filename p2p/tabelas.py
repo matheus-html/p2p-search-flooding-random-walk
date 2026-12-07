@@ -1,11 +1,22 @@
 import math
 from collections import defaultdict
 
-from p2p.experimentos import ALGORITMOS_CEGOS, TOPOLOGIAS_DO_ESTUDO, menor_ttl_para
+from p2p.experimentos import (
+    ALGORITMOS_CEGOS,
+    TOPOLOGIAS_DO_ESTUDO,
+    linha_do_custo,
+    menor_ttl_para,
+)
 
 ROTULOS = {config.nome: config.rotulo for config in TOPOLOGIAS_DO_ESTUDO}
 ORDEM = {config.nome: posicao for posicao, config in enumerate(TOPOLOGIAS_DO_ESTUDO)}
-ROTULOS_DOS_ALGORITMOS = {"flooding": "flooding", "random_walk": "random walk"}
+ROTULOS_DOS_ALGORITMOS = {
+    "flooding": "flooding",
+    "informed_flooding": "informed flooding",
+    "random_walk": "random walk",
+    "informed_random_walk": "informed random walk",
+}
+ALGORITMOS_NA_ORDEM = tuple(ROTULOS_DOS_ALGORITMOS)
 
 
 def numero(valor, casas=1):
@@ -37,7 +48,6 @@ def tabela_topologias(linhas, alvo=0.95):
             ROTULOS[nome],
             numero(amostra["grau_medio"]),
             amostra["grau_max"],
-            amostra["diametro"],
         ]
         for algoritmo in ALGORITMOS_CEGOS:
             celulas.extend(custo_para_sucesso(grupos[(nome, algoritmo)], alvo))
@@ -46,7 +56,6 @@ def tabela_topologias(linhas, alvo=0.95):
         "topologia",
         "grau médio",
         "grau máx.",
-        "diâmetro",
         "flooding: TTL",
         "flooding: mensagens",
         "random walk: TTL",
@@ -64,48 +73,55 @@ def tabela_variacao(linhas, variavel, rotulo_variavel, alvo=0.95):
     registros = []
     for nome, valor in chaves:
         celulas = [ROTULOS[nome], valor]
-        for algoritmo in ALGORITMOS_CEGOS:
-            celulas.extend(custo_para_sucesso(grupos[(nome, valor, algoritmo)], alvo))
+        for base in ALGORITMOS_CEGOS:
+            cego = linha_do_custo(grupos[(nome, valor, base)], alvo)
+            informado = linha_do_custo(grupos[(nome, valor, f"informed_{base}")], alvo)
+            celulas.append("—" if cego is None else cego["ttl"])
+            celulas.append("—" if cego is None else numero(cego["mensagens_media"], 0))
+            celulas.append(
+                "—" if informado is None else numero(informado["mensagens_media"], 0)
+            )
         registros.append(celulas)
     cabecalho = [
         "topologia",
         rotulo_variavel,
         "flooding: TTL",
         "flooding: mensagens",
+        "informed flooding: mensagens",
         "random walk: TTL",
         "random walk: mensagens",
+        "informed random walk: mensagens",
     ]
     return cabecalho, registros
 
 
 def tabela_distribuicao(linhas):
-    ordenadas = sorted(
-        linhas, key=lambda linha: (ORDEM[linha["topologia"]], linha["algoritmo"])
-    )
-    registros = [
-        [
-            ROTULOS[linha["topologia"]],
-            ROTULOS_DOS_ALGORITMOS[linha["algoritmo"]],
-            linha["ttl"],
-            numero(linha["sucesso"] * 100, 0) + "%",
-            f"{numero(linha['mensagens_media'], 0)} ± {numero(linha['mensagens_ic95'], 0)}",
-            numero(linha["mensagens_mediana"], 0),
-            numero(linha["mensagens_p95"], 0),
-            numero(linha["mensagens_p99"], 0),
-            numero(linha["mensagens_max"], 0),
-        ]
-        for linha in ordenadas
-    ]
+    registros = []
+    for nome in sorted({linha["topologia"] for linha in linhas}, key=ORDEM.get):
+        por_algoritmo = {
+            linha["algoritmo"]: linha for linha in linhas if linha["topologia"] == nome
+        }
+        for posicao, algoritmo in enumerate(ALGORITMOS_NA_ORDEM):
+            linha = por_algoritmo[algoritmo]
+            registros.append(
+                [
+                    ROTULOS[nome] if posicao == 0 else "",
+                    ROTULOS_DOS_ALGORITMOS[algoritmo],
+                    linha["ttl"],
+                    numero(linha["sucesso"] * 100, 0) + "%",
+                    f"{numero(linha['mensagens_media'], 0)} ± {numero(linha['mensagens_ic95'], 0)}",
+                    numero(linha["mensagens_p95"], 0),
+                    numero(linha["mensagens_p99"], 0),
+                ]
+            )
     cabecalho = [
         "topologia",
         "algoritmo",
         "TTL",
         "sucesso",
-        "média ± IC95",
-        "mediana",
+        "mensagens (média ± IC95)",
         "p95",
         "p99",
-        "máximo",
     ]
     return cabecalho, registros
 
@@ -142,43 +158,5 @@ def tabela_informed(linhas):
         "sucesso (última)",
         "mensagens (1ª janela)",
         "mensagens (última)",
-    ]
-    return cabecalho, registros
-
-
-def tabela_flooding_por_rodada(linhas):
-    registros = [
-        [
-            linha["grau"],
-            linha["rodada"],
-            numero(linha["medido"], 1),
-            numero(linha["previsto"], 0),
-            numero(linha["razao"], 3),
-        ]
-        for linha in linhas
-    ]
-    cabecalho = ["grau d", "rodada k", "medido", "d(d−1)^(k−1)", "medido / previsto"]
-    return cabecalho, registros
-
-
-def tabela_random_walk_regular(linhas):
-    registros = [
-        [
-            linha["grau"],
-            numero(linha["passos_medios"], 1),
-            numero(linha["n_sobre_r"], 1),
-            numero(linha["razao_medida"], 2),
-            numero(linha["fator_previsto"], 2),
-            numero(linha["previsto"], 1),
-        ]
-        for linha in linhas
-    ]
-    cabecalho = [
-        "grau d",
-        "passos médios",
-        "N/r",
-        "passos / (N/r)",
-        "(d−1)/(d−2)",
-        "(N/r)(d−1)/(d−2)",
     ]
     return cabecalho, registros

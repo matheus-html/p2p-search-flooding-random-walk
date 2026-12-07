@@ -61,10 +61,4 @@ def escala_minima():
         replicas_estudadas=(1, 3),
         sessao=24,
         janelas=4,
-        ttl_flooding_informed=4,
-        ttl_random_walk_informed=60,
-        num_nos_teoria=100,
-        origens_teoria=4,
-        caminhadas_teoria=30,
-        rodadas_teoria=3,
     )

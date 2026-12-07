@@ -131,9 +131,8 @@ O estudo mede, em 16 configurações de topologia, o menor TTL com sucesso de pe
 Pontos principais da rodada `completo` (1.000 nós, 1% de réplicas):
 
 - O random walk custou menos mensagens que o flooding em 15 das 16 topologias; a exceção foi o anel.
-- No flooding o custo cresce com o tamanho da rede e depois estabiliza; no random walk fica praticamente constante, porque N/r é constante com 1% de réplicas.
-- Os valores medidos batem com a teoria dos slides: o flooding segue d(d−1)^(k−1) por rodada, e o random walk em grafo regular gasta cerca de (N/r)·(d−1)/(d−2) passos.
-- As versões informed reduzem bastante o custo conforme o cache esquenta.
+- No flooding o custo cresce com o tamanho da rede e, na maioria das topologias, depois estabiliza; no power-law ele continua crescendo até 10.000 nós. No random walk o custo fica quase constante (no toro sobe um pouco antes de estabilizar), porque N/r é constante com 1% de réplicas.
+- As versões informed reduzem bastante o custo conforme o cache esquenta, e a comparação usa o mesmo TTL das versões sem cache em cada topologia.
 
 ## Estrutura do projeto
 
@@ -144,7 +143,7 @@ p2p/           código do programa
   flooding.py, random_walk.py, busca.py algoritmos de busca
   cache.py, mensagem.py, resultado.py   cache dos nós e resultado da busca
   topologias.py, recursos.py, geracao.py, escritor.py   geração de redes
-  carga.py, experimentos.py, teoria.py  estudo comparativo
+  carga.py, experimentos.py             estudo comparativo
   tabelas.py, graficos.py, estudo.py    tabelas e gráficos em imagem
   layout.py, visual.py, pagina.html     visualização no navegador
   cli.py                                linha de comando
