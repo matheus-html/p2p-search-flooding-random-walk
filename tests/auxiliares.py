@@ -40,3 +40,31 @@ class AleatorioRoteirizado:
         escolha = self.escolhas.pop(0)
         assert escolha in opcoes
         return escolha
+
+
+def escala_minima():
+    from dataclasses import replace
+
+    from p2p.experimentos import ESCALAS
+
+    return replace(
+        ESCALAS["rapido"],
+        nome="minima",
+        num_nos=60,
+        redes_por_caso=2,
+        replicas=3,
+        consultas=8,
+        realizacoes=2,
+        consultas_por_realizacao=6,
+        tamanhos=(60, 100),
+        consultas_por_tamanho=6,
+        replicas_estudadas=(1, 3),
+        sessao=24,
+        janelas=4,
+        ttl_flooding_informed=4,
+        ttl_random_walk_informed=60,
+        num_nos_teoria=100,
+        origens_teoria=4,
+        caminhadas_teoria=30,
+        rodadas_teoria=3,
+    )

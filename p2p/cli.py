@@ -4,6 +4,8 @@ import random
 from p2p.busca import ALGORITMOS, executar_busca
 from p2p.cache import criar_caches
 from p2p.escritor import salvar_rede
+from p2p.estudo import desenhar_estudo, executar_estudo
+from p2p.experimentos import ESCALAS
 from p2p.geracao import gerar_rede
 from p2p.leitor import ErroDeLeitura, carregar_rede
 from p2p.rede import numero_do_no
@@ -50,6 +52,18 @@ def criar_parser():
         action="append",
         help="parâmetro da topologia no formato chave=valor (repetível)",
     )
+
+    estudo = subcomandos.add_parser(
+        "experimentos", help="roda os experimentos comparativos"
+    )
+    estudo.add_argument("--escala", choices=sorted(ESCALAS), default="completo")
+    estudo.add_argument("--saida", default="resultados")
+    estudo.add_argument("--semente", type=int, default=2026)
+
+    desenho = subcomandos.add_parser(
+        "graficos", help="refaz tabelas e gráficos a partir dos CSVs já gerados"
+    )
+    desenho.add_argument("--pasta", default="resultados")
     return parser
 
 
@@ -193,6 +207,14 @@ def main(argv=None, escrever=print, ler=input):
     argumentos = criar_parser().parse_args(argv)
     if argumentos.comando == "gerar":
         return comando_gerar(argumentos, escrever)
+    if argumentos.comando == "experimentos":
+        executar_estudo(
+            ESCALAS[argumentos.escala], argumentos.saida, argumentos.semente, escrever
+        )
+        return 0
+    if argumentos.comando == "graficos":
+        desenhar_estudo(argumentos.pasta, escrever)
+        return 0
     rede, codigo = carregar_rede_validada(argumentos.rede, escrever)
     if rede is None:
         return codigo
