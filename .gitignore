@@ -5,4 +5,5 @@ __pycache__/
 venv/
 .idea/
 .vscode/
-resultados/dados/distribuicao_amostras.csvresultados/dados/distribuicao_amostras.csv
+
+resultados/dados/distribuicao_amostras.csv
