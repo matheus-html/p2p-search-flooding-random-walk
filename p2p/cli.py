@@ -10,6 +10,7 @@ from p2p.geracao import gerar_rede
 from p2p.leitor import ErroDeLeitura, carregar_rede
 from p2p.rede import numero_do_no
 from p2p.topologias import TOPOLOGIAS
+from p2p.visual import servir
 from p2p.validador import RedeInvalida, validar
 
 AJUDA_INTERATIVA = (
@@ -59,6 +60,14 @@ def criar_parser():
     estudo.add_argument("--escala", choices=sorted(ESCALAS), default="completo")
     estudo.add_argument("--saida", default="resultados")
     estudo.add_argument("--semente", type=int, default=2026)
+
+    visual = subcomandos.add_parser(
+        "visualizar", help="mostra a rede no navegador e anima as buscas"
+    )
+    visual.add_argument("--rede", required=True, help="arquivo YAML ou JSON")
+    visual.add_argument("--porta", type=int, default=8000)
+    visual.add_argument("--semente", type=int, help="semente do random walk")
+    visual.add_argument("--nao_abrir", action="store_true")
 
     desenho = subcomandos.add_parser(
         "graficos", help="refaz tabelas e gráficos a partir dos CSVs já gerados"
@@ -220,6 +229,15 @@ def main(argv=None, escrever=print, ler=input):
         return codigo
     if argumentos.comando == "validar":
         escrever(f"rede válida: {rede.num_nos} nós, {rede.num_arestas} arestas")
+        return 0
+    if argumentos.comando == "visualizar":
+        servir(
+            rede,
+            argumentos.porta,
+            argumentos.semente,
+            not argumentos.nao_abrir,
+            escrever,
+        )
         return 0
     aleatorio = random.Random(argumentos.semente)
     if argumentos.comando == "buscar":
